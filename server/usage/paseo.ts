@@ -65,6 +65,12 @@ export function readPaseoAccounts(listed: unknown, skip: (sourceId: string) => b
     const [, sourceLabel = entry.displayName, login] = entry.displayName.match(DISPLAY_NAME) ?? [];
     const omp = OMP_PROVIDER_BY_SOURCE[entry.providerId];
     const available = entry.status === "available";
+    const readAt = epoch(entry.fetchedAt) ?? now;
+    // A reset at or before the read is no reset time: Antigravity reports a pool nobody has used yet as resetting at 1970-01-01.
+    const upcoming = (at: string | null) => {
+      const parsed = epoch(at);
+      return parsed !== null && parsed > readAt ? parsed : null;
+    };
     return [
       {
         id: hashAccountKey(["paseo", entry.providerId, login ?? ""].join("|")),
@@ -74,7 +80,7 @@ export function readPaseoAccounts(listed: unknown, skip: (sourceId: string) => b
         organization: null,
         plan: planLabel(entry.planLabel),
         profiles: [],
-        fetchedAt: available ? (epoch(entry.fetchedAt) ?? now) : null,
+        fetchedAt: available ? readAt : null,
         problem: available ? null : (entry.error ?? "Paseo has no usage report for this login."),
         windows: entry.windows.flatMap(({ id, label, shortLabel, summary, usedPct, resetsAt, durationSeconds, runsOutAt, tone }) =>
           usedPct === null
@@ -86,7 +92,7 @@ export function readPaseoAccounts(listed: unknown, skip: (sourceId: string) => b
                   shortLabel: shortLabel ?? label,
                   usedPct,
                   tone: SDK_TONE[tone ?? toneFromUsedPct(usedPct) ?? "default"],
-                  resetsAt: epoch(resetsAt),
+                  resetsAt: upcoming(resetsAt),
                   durationMs: durationSeconds === null || durationSeconds === 0 ? null : durationSeconds * 1_000,
                   runsOutAt: epoch(runsOutAt),
                   modelFamily: summary ? null : (shortLabel ?? label),
@@ -100,7 +106,7 @@ export function readPaseoAccounts(listed: unknown, skip: (sourceId: string) => b
             label,
             usedPct,
             tone: SDK_TONE[tone ?? balanceTone(usedPct, remaining) ?? "default"],
-            resetsAt: epoch(resetsAt),
+            resetsAt: upcoming(resetsAt),
             unit,
             used,
             limit,
