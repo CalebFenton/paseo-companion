@@ -1,37 +1,26 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-
-type Method = (...args: unknown[]) => unknown;
-
-/** An object with each of `Name` a function: as far as JavaScript can check an object no types describe. */
-export type Methods<Name extends string> = Record<Name, Method>;
-
-export function isMethod(value: unknown): value is Method {
-  return typeof value === "function";
-}
-
-export function hasMethods<Name extends string>(value: unknown, names: readonly Name[]): value is Methods<Name> {
-  return typeof value === "object" && value !== null && names.every((name) => isMethod(Reflect.get(value, name)));
-}
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { createHostClient } from "@getpaseo/client/node";
+import { z } from "zod";
 
 /** The root of the installed Paseo CLI package, which also carries the daemon and its web build. */
 export function installedCli(): string {
   return join(dirname(realpathSync(execFileSync("which", ["paseo"], { encoding: "utf8" }).trim())), "..");
 }
 
+const statusSchema = z.object({ listen: z.string() });
+
 /**
- * A client of the local Paseo daemon, from the installed Paseo CLI, found at run time: it matches the
- * daemon's version. The CLI ships no types this checkout can import, so `methods` are the ones checked.
+ * A client of the local Paseo daemon, at the address `paseo daemon status` reports. The client comes
+ * from package.json, not the installed Paseo: the desktop app keeps its copy in an archive Node cannot import.
  */
-export async function connectToDaemon<Name extends string>(methods: readonly Name[]): Promise<Methods<Name>> {
-  const cli = join(installedCli(), "dist", "utils");
-  const clientModule: unknown = await import(join(cli, "client.js"));
-  const targetModule: unknown = await import(join(cli, "daemon-target.js"));
-  if (!hasMethods(clientModule, ["connectToDaemon"]) || !hasMethods(targetModule, ["selectDaemonTarget"])) {
-    throw new Error("The installed Paseo CLI lacks connectToDaemon or selectDaemonTarget");
-  }
-  const client: unknown = await clientModule.connectToDaemon({ target: targetModule.selectDaemonTarget({}), timeout: 5_000 });
-  if (!hasMethods(client, methods)) throw new Error(`The installed Paseo CLI's daemon client lacks one of ${methods.join(", ")}`);
+export async function connectToDaemon(): Promise<DaemonClient> {
+  const status = statusSchema.parse(JSON.parse(execFileSync("paseo", ["daemon", "status", "--json"], { encoding: "utf8" })));
+  // A daemon listening on every interface is reached on loopback.
+  const address = status.listen.replace(/^(0\.0\.0\.0|\[::\]):/, "127.0.0.1:");
+  const client = createHostClient(address, { clientId: "paseo-companion-scripts", connectTimeoutMs: 5_000, reconnect: { enabled: false } });
+  await client.connect();
   return client;
 }

@@ -6,7 +6,8 @@
 import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
-import { connectToDaemon, hasMethods, isMethod, type Methods } from "../scripts/daemon.ts";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { connectToDaemon } from "../scripts/daemon.ts";
 import { joinParts } from "../shared/format";
 import { PLUGIN_ID } from "../shared/plugin";
 import { type PullRequestRow, type PullRequestsView, pullRequestsFeed, pullRequestsRpc } from "../shared/pull-requests";
@@ -16,11 +17,11 @@ import { type AccountView, limitText, type UsageView, usageFeed, usageRpc } from
 /** How a subscription's event reaches the client. */
 const eventMessageSchema = z.object({ type: z.literal("plugin.rpc.event"), payload: z.object({ event: z.unknown() }) });
 
-let client: Methods<"invokePluginRpc" | "observePluginRpc" | "close"> | undefined;
+let client: DaemonClient | undefined;
 
 beforeAll(async () => {
   execFileSync("paseo", ["plugin", "reload", PLUGIN_ID], { stdio: "ignore" });
-  client = await connectToDaemon(["invokePluginRpc", "observePluginRpc", "close"]);
+  client = await connectToDaemon();
 });
 
 afterAll(async () => {
@@ -43,11 +44,10 @@ async function pushed<Input extends z.ZodType, Event extends z.ZodType>(
 ): Promise<z.infer<Event>> {
   if (!client) throw new Error("Not connected to the daemon");
   const subscription = client.observePluginRpc(PLUGIN_ID, feed.name, input);
-  if (!hasMethods(subscription, ["subscribe", "release"])) throw new Error("The daemon client's subscription lacks subscribe or release");
   const { promise, resolve } = Promise.withResolvers<z.infer<Event>>();
   const stop = subscription.subscribe({
     snapshot() {},
-    update(message: unknown) {
+    update(message) {
       const parsed = eventMessageSchema.safeParse(message);
       if (!parsed.success) return;
       const event = feed.event.parse(parsed.data.payload.event);
@@ -57,7 +57,7 @@ async function pushed<Input extends z.ZodType, Event extends z.ZodType>(
   try {
     return await promise;
   } finally {
-    if (isMethod(stop)) stop();
+    stop();
     await subscription.release();
   }
 }

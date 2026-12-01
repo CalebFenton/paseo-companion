@@ -28,6 +28,7 @@
     "screenshots": "node scripts/screenshots.ts"
   },
   "devDependencies": {
+    "@getpaseo/client": "0.18.2",
     "@getpaseo/plugin": "^0.17.2",
     "@j178/prek": "0.5.11",
     "@resvg/resvg-js": "^2.6.2",

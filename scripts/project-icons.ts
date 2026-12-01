@@ -57,7 +57,7 @@ const spec = specSchema.parse(JSON.parse(readFileSync(new URL("./project-icons.j
 const icons = Object.entries(spec).map(([root, entry]) => ({ root, png: iconPng(entry) }));
 
 if (values.out === undefined) {
-  const client = await connectToDaemon(["listProjects", "setProjectIcon", "close"]);
+  const client = await connectToDaemon();
   try {
     const { projects } = projectsSchema.parse(await client.listProjects());
     const idByRoot = new Map(projects.map(({ projectId, projectRootPath }) => [projectRootPath, projectId]));
