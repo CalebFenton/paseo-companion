@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { foundQueries, pullRequestQueries } from "./github";
+import { assess } from "./attention";
+import { foundQueries, type PullRequest, pullRequestQueries } from "./github";
 import { buildPullRequestsView, type PullRequestsInput } from "./view";
 import { type Checkout, planWorkspaces, type WorkspacePlan } from "./workspaces";
 
@@ -18,7 +19,7 @@ const input = z
 const plan = planWorkspaces(input.workspaces, input.projects);
 
 /** An open pull request of the viewer's in acme/app into its default branch, with nothing on it yet; `fields` override. */
-const pullRequest = (number: number, fields: Record<string, unknown> = {}) => ({
+const pullRequest = (number: number, fields: Partial<PullRequest> = {}): PullRequest => ({
   stack: null,
   state: "OPEN",
   url: `https://github.com/acme/app/pull/${number}`,
@@ -45,6 +46,14 @@ const pullRequest = (number: number, fields: Record<string, unknown> = {}) => ({
   reviewThreads: { nodes: [] },
   ...fields,
 });
+
+function baseRefTo(target: number) {
+  return {
+    refUpdateRule: null,
+    rules: { totalCount: 0 },
+    associatedPullRequests: { nodes: [{ number: target, state: "OPEN" }] },
+  };
+}
 
 describe("buildPullRequestsView", () => {
   it("turns raw Paseo, git, and GitHub answers into the view", async () => {
@@ -161,5 +170,121 @@ describe("attention", () => {
     ]);
     expect(view.needing).toBe(3);
     expect(view.summary).toBe("3 pull requests need you · 1 approved without you");
+  });
+
+  it("ignores bot comments and malformed commit dates when computing author feedback", () => {
+    const pr = pullRequest(10, {
+      commits: {
+        nodes: [
+          { commit: { committedDate: "not-a-date", statusCheckRollup: null } },
+          { commit: { committedDate: "2026-11-02T00:00:00Z", statusCheckRollup: null } },
+        ],
+      },
+      timelineItems: {
+        nodes: [
+          {
+            __typename: "IssueComment",
+            createdAt: "2026-11-03T00:00:00Z",
+            viewerDidAuthor: false,
+            author: { __typename: "Bot", login: "codecov" },
+          },
+          {
+            __typename: "IssueComment",
+            createdAt: "2026-11-03T01:00:00Z",
+            viewerDidAuthor: false,
+            author: { __typename: "User", login: "carol" },
+          },
+          {
+            __typename: "PullRequestReview",
+            state: "CHANGES_REQUESTED",
+            submittedAt: "2026-11-03T02:00:00Z",
+            viewerDidAuthor: false,
+            author: { __typename: "User", login: "dave" },
+          },
+        ],
+      },
+      reviewThreads: {
+        nodes: [
+          { isResolved: false, comments: { nodes: [{ viewerDidAuthor: false }] } },
+          { isResolved: false, comments: { nodes: [{ viewerDidAuthor: true }] } },
+          { isResolved: true, comments: { nodes: [{ viewerDidAuthor: false }] } },
+        ],
+      },
+    });
+    const [assessed] = assess("me", [{ workspace: { id: "w1", name: "pr-10" }, pr }], [], []);
+    expect(assessed?.attention).toEqual({ kind: "respond", openThreads: 1, newReviews: 1, newComments: 1 });
+  });
+
+  it("distinguishes review, quiet reviewed, and rereview triggers for someone else's PR", () => {
+    const unreviewed = pullRequest(20, { viewerDidAuthor: false, author: { __typename: "User", login: "carol" } });
+    const quietReviewed = pullRequest(21, {
+      viewerDidAuthor: false,
+      author: { __typename: "User", login: "carol" },
+      viewerLatestReview: { state: "COMMENTED", submittedAt: "2026-11-05T00:00:00Z", commit: { oid: "head21" } },
+    });
+    const changed = pullRequest(22, {
+      viewerDidAuthor: false,
+      author: { __typename: "User", login: "carol" },
+      viewerLatestReview: { state: "COMMENTED", submittedAt: "2026-11-05T00:00:00Z", commit: { oid: "old-oid" } },
+      timelineItems: {
+        nodes: [
+          {
+            __typename: "IssueComment",
+            createdAt: "2026-11-06T00:00:00Z",
+            viewerDidAuthor: false,
+            author: { __typename: "User", login: "carol" },
+          },
+        ],
+      },
+    });
+    const assessed = assess(
+      "me",
+      [{ workspace: { id: "w21", name: "pr-21" }, pr: quietReviewed }],
+      [],
+      [
+        { workspace: null, pr: unreviewed },
+        { workspace: null, pr: changed },
+      ],
+    );
+    expect(assessed.map(({ pr, attention }) => [pr.number, attention])).toEqual([
+      [21, null],
+      [20, { kind: "review" }],
+      [22, { kind: "rereview", newCommits: true, authorReplies: 1, requested: true }],
+    ]);
+  });
+
+  it("marks untracked and unasked authored PRs as stuck, while drafts are never unasked", () => {
+    const readyUnasked = pullRequest(30, { isDraft: false });
+    const draftUntracked = pullRequest(31, { isDraft: true });
+    const draftTracked = pullRequest(32, { isDraft: true });
+    const assessed = assess(
+      "me",
+      [
+        { workspace: { id: "w30", name: "pr-30" }, pr: readyUnasked },
+        { workspace: { id: "w32", name: "pr-32" }, pr: draftTracked },
+      ],
+      [{ workspace: null, pr: draftUntracked }],
+      [],
+    );
+    expect(assessed.map(({ pr, attention }) => [pr.number, attention])).toEqual([
+      [30, { kind: "stuck", untracked: false, unasked: true, draft: false }],
+      [32, null],
+      [31, { kind: "stuck", untracked: true, unasked: false, draft: true }],
+    ]);
+  });
+
+  it("terminates cleanly when baseRef relationships form a cycle", () => {
+    const first = pullRequest(40, { baseRefName: "change-41", baseRef: baseRefTo(41) });
+    const second = pullRequest(41, { baseRefName: "change-40", baseRef: baseRefTo(40) });
+    const assessed = assess(
+      "me",
+      [
+        { workspace: { id: "w40", name: "pr-40" }, pr: first },
+        { workspace: { id: "w41", name: "pr-41" }, pr: second },
+      ],
+      [],
+      [],
+    );
+    expect(assessed.map(({ pr }) => pr.number)).toEqual([40, 41]);
   });
 });
