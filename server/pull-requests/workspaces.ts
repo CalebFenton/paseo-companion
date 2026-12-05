@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type PullRequestRef, pullRequestRefSchema } from "../../shared/pull-requests";
 import { activeWorkspaces, workspaceEntrySchema } from "../workspaces";
+import { lenientArray } from "../zod";
 import { type PullRequestSummary, pullRequestKey } from "./github";
 
 /** The workspace metadata key Check out stores the pull request under; Paseo never reads it. */
@@ -26,7 +27,7 @@ const entrySchema = workspaceEntrySchema.extend({
 });
 
 const projectSchema = z.object({ projectKey: z.string(), projectRootPath: z.string() });
-const projectListSchema = z.object({ projects: z.array(z.unknown()) }).catch({ projects: [] });
+const projectListSchema = z.object({ projects: lenientArray(projectSchema) }).catch({ projects: [] });
 
 /** Paseo's key for a project cloning a GitHub repository: "remote:github.com/owner/name". */
 const GITHUB_PROJECT_KEY = /^remote:github\.com\/([^/]+\/[^/]+)$/;
@@ -76,12 +77,11 @@ export interface WorkspacePlan {
 export function githubProjects(list: unknown): { projects: Map<string, string>; repositoryByRoot: Map<string, string> } {
   const projects = new Map<string, string>();
   const repositoryByRoot = new Map<string, string>();
-  for (const raw of projectListSchema.parse(list).projects) {
-    const project = projectSchema.safeParse(raw);
-    const repository = project.success ? project.data.projectKey.match(GITHUB_PROJECT_KEY)?.[1]?.toLowerCase() : undefined;
-    if (!project.success || !repository) continue;
-    if (!projects.has(repository)) projects.set(repository, project.data.projectRootPath);
-    repositoryByRoot.set(project.data.projectRootPath, repository);
+  for (const project of projectListSchema.parse(list).projects) {
+    const repository = project.projectKey.match(GITHUB_PROJECT_KEY)?.[1]?.toLowerCase();
+    if (!repository) continue;
+    if (!projects.has(repository)) projects.set(repository, project.projectRootPath);
+    repositoryByRoot.set(project.projectRootPath, repository);
   }
   return { projects, repositoryByRoot };
 }

@@ -62,3 +62,9 @@ export function errorMessage(error: unknown): string {
 export function usd(value: number): string {
   return `$${value.toFixed(2)}`;
 }
+
+/** Epoch milliseconds of an ISO time; null when absent or unreadable. */
+export function epoch(at: string | null | undefined): number | null {
+  const parsed = Date.parse(at ?? "");
+  return Number.isFinite(parsed) ? parsed : null;
+}

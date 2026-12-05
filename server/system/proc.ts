@@ -88,6 +88,30 @@ function stallTotal(text: string, kind: "some" | "full"): number {
   return Number(match[1]);
 }
 
+function parseDiskstats(text: string): NonNullable<Counters["disks"]> {
+  const disks: NonNullable<Counters["disks"]> = {};
+  for (const line of text.split("\n")) {
+    const fields = line.trim().split(/\s+/);
+    const name = fields[2];
+    if (fields.length < 10 || !name || !WHOLE_DISK.test(name)) continue;
+    const read = Number(fields[5]) * SECTOR_BYTES;
+    const written = Number(fields[9]) * SECTOR_BYTES;
+    if (Number.isFinite(read) && Number.isFinite(written)) disks[name] = { read, written };
+  }
+  return disks;
+}
+
+function parseNetDev(text: string): NonNullable<Counters["interfaces"]> {
+  const interfaces: NonNullable<Counters["interfaces"]> = {};
+  for (const line of text.split("\n")) {
+    const match = /^\s*([^:\s]+):\s*(.*)$/.exec(line);
+    if (!match?.[1] || match[2] === undefined || VIRTUAL_INTERFACE.test(match[1])) continue;
+    const fields = match[2].trim().split(/\s+/).map(Number);
+    interfaces[match[1]] = { received: fields[0] ?? 0, sent: fields[8] ?? 0 };
+  }
+  return interfaces;
+}
+
 export function parseProc(files: ProcFiles, at: number): Counters {
   const counter = (name: string) => {
     const match = new RegExp(`^${name} (\\d+)`, "m").exec(files.stat);
@@ -100,21 +124,6 @@ export function parseProc(files: ProcFiles, at: number): Counters {
     }),
   );
   const [one = 0, five = 0, fifteen = 0] = files.loadavg.trim().split(/\s+/).map(Number);
-  const disks: NonNullable<Counters["disks"]> = {};
-  for (const line of files.diskstats.split("\n")) {
-    const fields = line.trim().split(/\s+/);
-    const name = fields[2];
-    if (name && WHOLE_DISK.test(name)) {
-      disks[name] = { read: Number(fields[5]) * SECTOR_BYTES, written: Number(fields[9]) * SECTOR_BYTES };
-    }
-  }
-  const interfaces: NonNullable<Counters["interfaces"]> = {};
-  for (const line of files.netDev.split("\n")) {
-    const match = /^\s*([^:\s]+):\s*(.*)$/.exec(line);
-    if (!match?.[1] || match[2] === undefined || VIRTUAL_INTERFACE.test(match[1])) continue;
-    const fields = match[2].trim().split(/\s+/).map(Number);
-    interfaces[match[1]] = { received: fields[0] ?? 0, sent: fields[8] ?? 0 };
-  }
   return {
     at,
     ...parseStat(files.stat),
@@ -132,8 +141,8 @@ export function parseProc(files: ProcFiles, at: number): Counters {
       io: stallTotal(files.pressure.io, "some"),
       ioFull: stallTotal(files.pressure.io, "full"),
     },
-    disks,
-    interfaces,
+    disks: parseDiskstats(files.diskstats),
+    interfaces: parseNetDev(files.netDev),
   };
 }
 
@@ -307,10 +316,13 @@ export function parseProcesses(files: ProcessFiles, at: number): ProcessCounters
     if (open < 0 || close < open) continue;
     // From field 3, state, on: utime and stime are fields 14 and 15, starttime field 22.
     const fields = text.slice(close + 2).split(" ");
-    processes[`${pid} ${fields[19]}`] = {
+    const startTime = fields[19];
+    const ticks = Number(fields[11]) + Number(fields[12]);
+    if (fields.length < 20 || !startTime || !Number.isFinite(ticks)) continue;
+    processes[`${pid} ${startTime}`] = {
       pid: Number(pid),
       name: text.slice(open + 1, close),
-      ticks: Number(fields[11]) + Number(fields[12]),
+      ticks,
     };
   }
   return { at, host: jiffies(cpu), cores: cores.length, processes };

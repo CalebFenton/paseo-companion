@@ -5,6 +5,8 @@ const SYMBOLS = ["◆", "★", "▲", "●", "■", "♠", "♣", "♥", "♦", 
 /** Hues that read on light and dark themes and stay apart from each other and from the warning, danger, and use-first blue colors. */
 const COLORS = ["#14b8a6", "#8b5cf6", "#ec4899", "#65a30d", "#64748b"];
 
+export const FALLBACK_AVATAR: Avatar = { symbol: SYMBOLS[0] ?? "◆\uFE0E", color: COLORS[0] ?? "#14b8a6" };
+
 /** FNV-1a: a stable spread of an account id over the palettes, the same on every host and run. */
 function hash(text: string): number {
   let value = 0x81_1c_9d_c5;
@@ -22,10 +24,12 @@ export function avatars(ids: readonly string[]): Map<string, Avatar> {
   const result = new Map<string, Avatar>();
   for (const id of ids.toSorted()) {
     const start = hash(id);
-    let symbol = SYMBOLS[start % SYMBOLS.length] ?? "●";
-    for (let step = 1; taken.has(symbol) && step < SYMBOLS.length; step += 1) symbol = SYMBOLS[(start + step) % SYMBOLS.length] ?? "●";
+    let symbol = SYMBOLS[start % SYMBOLS.length] ?? FALLBACK_AVATAR.symbol;
+    for (let step = 1; taken.has(symbol) && step < SYMBOLS.length; step += 1) {
+      symbol = SYMBOLS[(start + step) % SYMBOLS.length] ?? FALLBACK_AVATAR.symbol;
+    }
     taken.add(symbol);
-    result.set(id, { symbol, color: COLORS[(start >>> 8) % COLORS.length] ?? "#3b82f6" });
+    result.set(id, { symbol, color: COLORS[(start >>> 8) % COLORS.length] ?? FALLBACK_AVATAR.color });
   }
   return result;
 }

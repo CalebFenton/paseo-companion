@@ -2,7 +2,7 @@ import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 
 /** A pull request by where it lives: what Check out sends, and what its workspace keeps. */
-export const pullRequestRefSchema = z.object({ owner: z.string(), repo: z.string(), number: z.number() });
+export const pullRequestRefSchema = z.object({ owner: z.string().min(1), repo: z.string().min(1), number: z.number().int().positive() });
 export type PullRequestRef = z.infer<typeof pullRequestRefSchema>;
 
 /** A pull request Paseo can check out as a new worktree, in the project cloning its repository. */

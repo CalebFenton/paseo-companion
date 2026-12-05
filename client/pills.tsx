@@ -2,12 +2,29 @@ import type { PluginButtonIconProps, PluginButtonRegistration, PluginClientConte
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { ComponentType } from "react";
 import type { Tone } from "../shared/tone";
-import { gaugeStep, gaugeSvg } from "./gauge";
 import { emphasis } from "./ui";
 import { createAgentPopover } from "./usage";
 import type { UsageStore } from "./usage-store";
 
 type PillIcon = ComponentType<PluginButtonIconProps>;
+
+/** Needle positions: the share used rounds to the nearest of these steps, so each pill re-renders only on a visible move. */
+const STEP_PCT = 5;
+
+function gaugeStep(usedPct: number): number {
+  return Math.min(100, Math.max(0, Math.round(usedPct / STEP_PCT) * STEP_PCT));
+}
+
+/**
+ * Lucide's Gauge with its needle at `step`: the dial's left end at 0%, its right end at 100%.
+ * The dial is Lucide's own, a 240° arc about (12, 14), so the icon sits with Paseo's other icons.
+ */
+function gaugeSvg(step: number): string {
+  const angle = ((210 - 2.4 * step) * Math.PI) / 180;
+  const x = (12 + 6 * Math.cos(angle)).toFixed(2);
+  const y = (14 - 6 * Math.sin(angle)).toFixed(2);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14L${x} ${y}"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>`;
+}
 
 /** By tone, accent, and needle step, so an update that moves none of them reuses its component. */
 const gauges = new Map<string, PillIcon>();

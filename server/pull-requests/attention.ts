@@ -1,3 +1,4 @@
+import { epoch } from "../../shared/format";
 import { type PullRequest, type PullRequestSummary, pullRequestKey } from "./github";
 import type { Workspace } from "./workspaces";
 
@@ -54,11 +55,11 @@ export interface Assessed {
 /** Feedback on the viewer's pull request newer than their last commit, push, comment, or review. */
 function feedback(pr: PullRequest, viewer: string): Attention | null {
   const items = pr.timelineItems.nodes;
-  let lastOwn = Math.max(0, ...pr.commits.nodes.map(({ commit }) => Date.parse(commit.committedDate)));
+  let lastOwn = Math.max(0, ...pr.commits.nodes.map(({ commit }) => epoch(commit.committedDate) ?? 0));
   for (const item of items) {
     const own = item.__typename === "HeadRefForcePushedEvent" ? item.actor?.login === viewer : item.viewerDidAuthor;
-    const at = item.__typename === "PullRequestReview" ? item.submittedAt : item.createdAt;
-    if (own && at !== null) lastOwn = Math.max(lastOwn, Date.parse(at));
+    const at = epoch(item.__typename === "PullRequestReview" ? item.submittedAt : item.createdAt);
+    if (own && at !== null) lastOwn = Math.max(lastOwn, at);
   }
   let newReviews = 0;
   let newComments = 0;
@@ -67,9 +68,11 @@ function feedback(pr: PullRequest, viewer: string): Attention | null {
       continue;
     }
     if (item.__typename === "IssueComment") {
-      if (Date.parse(item.createdAt) > lastOwn) newComments += 1;
-    } else if (FEEDBACK_STATES[item.state] && item.submittedAt !== null && Date.parse(item.submittedAt) > lastOwn) {
-      newReviews += 1;
+      const at = epoch(item.createdAt);
+      if (at !== null && at > lastOwn) newComments += 1;
+    } else if (FEEDBACK_STATES[item.state]) {
+      const at = epoch(item.submittedAt);
+      if (at !== null && at > lastOwn) newReviews += 1;
     }
   }
   const openThreads = pr.reviewThreads.nodes.filter(
@@ -104,14 +107,15 @@ function reviewerAttention(pr: PullRequestSummary, requested: boolean): Attentio
   const review = pr.viewerLatestReview;
   // A pending review has no submittedAt yet.
   if (!review?.submittedAt) return { kind: "review" };
-  const since = Date.parse(review.submittedAt);
+  const since = epoch(review.submittedAt);
+  if (since === null) return { kind: "review" };
   const author = pr.author?.login;
   const authorReplies = pr.timelineItems.nodes.filter((item) => {
     if (author === undefined || item.__typename === "HeadRefForcePushedEvent" || item.author?.login !== author) {
       return false;
     }
-    const at = item.__typename === "PullRequestReview" ? item.submittedAt : item.createdAt;
-    return at !== null && Date.parse(at) > since;
+    const at = epoch(item.__typename === "PullRequestReview" ? item.submittedAt : item.createdAt);
+    return at !== null && at > since;
   }).length;
   const newCommits = review.commit?.oid !== pr.headRefOid;
   // GitHub drops the viewer's review request once they review; another one is a new ask.

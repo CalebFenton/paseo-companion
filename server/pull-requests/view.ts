@@ -1,4 +1,4 @@
-import { countdown, joinParts, plural } from "../../shared/format";
+import { countdown, epoch, joinParts, plural } from "../../shared/format";
 import type { CheckOutTarget, PullRequestBadge, PullRequestRow, PullRequestSectionId, PullRequestsView } from "../../shared/pull-requests";
 import { type Assessed, type Attention, assess } from "./attention";
 import { type BatchKind, type PullRequestSummary, readAnswers } from "./github";
@@ -83,7 +83,7 @@ const VERDICTS: Record<string, string> = {
 
 /** How long it has been open, in its largest unit: "132d", not "132d 18h". */
 function age(pr: PullRequestSummary, now: number): string {
-  return countdown(now - Date.parse(pr.createdAt), { largest: true });
+  return countdown(now - (epoch(pr.createdAt) ?? now), { largest: true });
 }
 
 /** What a pull request needing nothing from the viewer waits on: "draft", "waiting 3d" on asked reviewers. */
@@ -160,7 +160,7 @@ function rowOf(item: Assessed, projects: ReadonlyMap<string, string>, now: numbe
   const slash = nameWithOwner.indexOf("/");
   const repo = nameWithOwner.slice(slash + 1);
   const checkOut: CheckOutTarget | null =
-    workspace === null && projects.has(nameWithOwner.toLowerCase())
+    workspace === null && slash > 0 && projects.has(nameWithOwner.toLowerCase())
       ? { pullRequest: { owner: nameWithOwner.slice(0, slash), repo, number: pr.number }, title: `#${pr.number} ${pr.title}` }
       : null;
   return {
@@ -215,7 +215,7 @@ export function buildPullRequestsView({ plan, checkouts, answers, now }: PullReq
     const items = assessed.filter((item) => has(item));
     if (items.length === 0) return [];
     // A stack's lower layers are usually its older ones, so they still lead.
-    if (queue) items.sort((a, b) => Date.parse(a.pr.createdAt) - Date.parse(b.pr.createdAt));
+    if (queue) items.sort((a, b) => (epoch(a.pr.createdAt) ?? 0) - (epoch(b.pr.createdAt) ?? 0));
     const shown = items.map((item) => ({ item, bot: queue && item.pr.author?.__typename === "Bot", row: rowOf(item, plan.projects, now) }));
     const bots = shown.flatMap(({ bot, row }) => (bot ? [row] : []));
     const rows = shown.flatMap(({ bot, row }) => (bot ? [] : [row]));

@@ -6,7 +6,7 @@ import { type Account, type Balance, type ProfileUsage, readAccounts, type Windo
 import { bindAgents, type DaemonEnv, ompVendorOf, type PinLookup, profileOf } from "./agents";
 import { runsOutAt } from "./pace";
 import { readPaseoAccounts } from "./paseo";
-import { avatars } from "./avatars";
+import { avatars, FALLBACK_AVATAR } from "./avatars";
 import { PROVIDERS } from "./providers";
 import { accountOutlook, byUseOrder, outlookOf, redeemable, resetScope, weeklyWindows } from "./weekly";
 
@@ -195,7 +195,7 @@ export function buildUsageView(input: UsageInput): UsageView {
       id,
       provider,
       vendor,
-      avatar: avatarOf.get(id) ?? { symbol: "●", color: "#3b82f6" },
+      avatar: avatarOf.get(id) ?? FALLBACK_AVATAR,
       label,
       organization,
       plan,
@@ -240,7 +240,7 @@ export function buildUsageView(input: UsageInput): UsageView {
           other.provider === account.provider && other.id !== account.id && other.profiles.length > 0 && hasRoom(other, ref.model, now),
       )
       .map((other) => ({ accountId: other.id, ...summarize(other, ref.model, now) }));
-    const symbol = avatarOf.get(account.id)?.symbol ?? "●";
+    const symbol = (avatarOf.get(account.id) ?? FALLBACK_AVATAR).symbol;
     pills[ref.agentId] = { accountId: account.id, ...pillSummary(account, symbol, ref.model, now), others };
   }
   const fetched = accounts.flatMap((account) => (account.fetchedAt === null ? [] : [account.fetchedAt]));

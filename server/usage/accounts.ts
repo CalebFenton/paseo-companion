@@ -1,25 +1,14 @@
 import { balanceToneFromRemaining, hashAccountKey, toneFromUsedPct, type UsageWindow, usedPctOf } from "@getpaseo/plugin/server/usage";
 import { z } from "zod";
-import { DAY_MS, HOUR_MS } from "../../shared/format";
+import { DAY_MS, epoch, HOUR_MS } from "../../shared/format";
 import { type Tone, worstTone } from "../../shared/tone";
 import { type BalanceUnit, balanceUnitSchema } from "../../shared/usage";
+import { lenientArray } from "../zod";
 import { PROVIDERS, providerName } from "./providers";
 
 // omp's JSON is parsed leniently: one odd field or entry must not hide a whole profile.
 const optionalText = z.string().min(1).optional().catch(undefined);
 const optionalNumber = z.number().optional().catch(undefined);
-
-export function lenientArray<Item extends z.ZodType>(item: Item) {
-  return z
-    .array(z.unknown())
-    .catch([])
-    .transform((values) =>
-      values.flatMap((value) => {
-        const parsed = item.safeParse(value);
-        return parsed.success ? [parsed.data] : [];
-      }),
-    );
-}
 
 const identityShape = {
   email: optionalText,
@@ -206,12 +195,6 @@ export function balanceTone(usedPct: number | null, remaining: number | null | u
   return usedPct === null ? balanceToneFromRemaining(remaining) : toneFromUsedPct(usedPct);
 }
 
-/** Epoch milliseconds of an ISO time; null when absent or unreadable. */
-export function epoch(at: string | null | undefined): number | null {
-  const parsed = Date.parse(at ?? "");
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 /** A plan as its source names it, spaced: "max 20x" for "max_20x". */
 export function planLabel(plan: string | null | undefined): string | null {
   return plan?.replaceAll("_", " ") ?? null;
@@ -278,7 +261,7 @@ function readResets(credits: Report["resetCredits"]): BankedReset[] {
       usable: credit.usable !== false,
       expiresAt: epoch(credit.expiresAt),
     };
-    return Array.from({ length: Math.max(0, credit.remainingCount ?? 1) }, () => reset);
+    return Array.from({ length: Math.min(100, Math.max(0, Math.floor(credit.remainingCount ?? 1))) }, () => reset);
   });
 }
 

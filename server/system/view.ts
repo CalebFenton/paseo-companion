@@ -19,7 +19,7 @@ function twoFigures(value: number): string {
 }
 
 /** "4.3%", "43%". */
-function percent(value: number): string {
+function formatPercent(value: number): string {
   return `${twoFigures(value)}%`;
 }
 
@@ -64,13 +64,13 @@ const CHARTS: ChartSpec[] = [
     id: "cpu",
     title: "CPU",
     reading: (sample) => sample.cpu.busy,
-    format: percent,
+    format: formatPercent,
     detail: ({ cpu }) =>
       joinParts([
-        `user ${percent(cpu.user)}`,
-        `system ${percent(cpu.system)}`,
-        `iowait ${percent(cpu.iowait)}`,
-        cpu.steal >= 1 ? `steal ${percent(cpu.steal)}` : null,
+        `user ${formatPercent(cpu.user)}`,
+        `system ${formatPercent(cpu.system)}`,
+        `iowait ${formatPercent(cpu.iowait)}`,
+        cpu.steal >= 1 ? `steal ${formatPercent(cpu.steal)}` : null,
       ]),
     top: () => 100,
     levels: () => CPU_LEVELS,
@@ -79,9 +79,9 @@ const CHARTS: ChartSpec[] = [
     id: "memory",
     title: "Memory",
     reading: (sample) => sample.memory.usedPct,
-    format: percent,
+    format: formatPercent,
     detail: ({ memory }) =>
-      `${bytes(memory.used)} of ${bytes(memory.total)} · ${memory.swapPct === null ? "no swap" : `swap ${percent(memory.swapPct)}`}`,
+      `${bytes(memory.used)} of ${bytes(memory.total)} · ${memory.swapPct === null ? "no swap" : `swap ${formatPercent(memory.swapPct)}`}`,
     top: () => 100,
     levels: () => MEMORY_LEVELS,
   },
@@ -106,7 +106,7 @@ const CHARTS: ChartSpec[] = [
     id: "cpu-pressure",
     title: "CPU wait",
     reading: (sample) => sample.pressure?.cpu ?? null,
-    format: percent,
+    format: formatPercent,
     detail: () => "programs waiting for a free CPU",
     top: () => 100,
     levels: () => PRESSURE_LEVELS,
@@ -115,8 +115,8 @@ const CHARTS: ChartSpec[] = [
     id: "memory-pressure",
     title: "Memory wait",
     reading: (sample) => sample.pressure?.memory ?? null,
-    format: percent,
-    detail: ({ pressure }) => `programs waiting for memory · fully stalled ${percent(pressure?.memoryFull ?? 0)}`,
+    format: formatPercent,
+    detail: ({ pressure }) => `programs waiting for memory · fully stalled ${formatPercent(pressure?.memoryFull ?? 0)}`,
     top: () => 100,
     levels: () => PRESSURE_LEVELS,
   },
@@ -124,8 +124,8 @@ const CHARTS: ChartSpec[] = [
     id: "io-pressure",
     title: "Disk wait",
     reading: (sample) => sample.pressure?.io ?? null,
-    format: percent,
-    detail: ({ pressure }) => `programs waiting for storage · fully stalled ${percent(pressure?.ioFull ?? 0)}`,
+    format: formatPercent,
+    detail: ({ pressure }) => `programs waiting for storage · fully stalled ${formatPercent(pressure?.ioFull ?? 0)}`,
     top: () => 100,
     levels: () => PRESSURE_LEVELS,
   },
@@ -188,7 +188,9 @@ const SPARK_MINUTES = 5;
 function sparkline(rows: Row[], id: string, now: number): string {
   const span = SPARK_MINUTES * MINUTE_MS;
   return bucket(rows, id, now - span, span, SPARK_MINUTES)
-    .flatMap((bar) => (bar === null ? [] : [SPARK[Math.min(SPARK.length - 1, Math.floor((bar.average / 100) * SPARK.length))]]))
+    .flatMap((bar) =>
+      bar === null ? [] : [SPARK[Math.max(0, Math.min(SPARK.length - 1, Math.floor((bar.average / 100) * SPARK.length)))]],
+    )
     .join("");
 }
 
@@ -201,12 +203,12 @@ function describeFilesystem({ path, type, at, stats }: Filesystem, now: number):
   const inodesPct = files > 0 ? ((files - ffree) / files) * 100 : 0;
   return {
     path,
-    value: percent(usedPct),
+    value: formatPercent(usedPct),
     fraction: fraction(usedPct, 100),
     detail: joinParts([
       `${bytes(available)} free of ${bytes(blocks * bsize)}`,
       type,
-      inodesPct >= FULL_LEVELS[0] ? `inodes ${percent(inodesPct)}` : null,
+      inodesPct >= FULL_LEVELS[0] ? `inodes ${formatPercent(inodesPct)}` : null,
       now - at > FILESYSTEM_STALE_MS ? `last read ${ago(now - at)}` : null,
     ]),
     tone: worstTone([toneOf(usedPct, FULL_LEVELS), toneOf(inodesPct, FULL_LEVELS)]),
@@ -240,7 +242,7 @@ function describeProcesses(processes: ProcessesInput | "measuring"): NonNullable
       .filter((word) => word !== "");
     return {
       pid,
-      cpu: percent(cpu),
+      cpu: formatPercent(cpu),
       memory: memory === null ? "" : bytes(memory),
       // Kernel threads have no arguments; ps brackets their names. Paths shrink to their last part.
       command:
@@ -314,7 +316,7 @@ export function buildSystemView({ host, latest, history, filesystems, processes,
   const cpuMinute = bucket(recent, "cpu", now - MINUTE_MS, MINUTE_MS, 1)[0]?.average ?? latest.cpu.busy;
   const [cpuWarning] = CPU_LEVELS;
   const coreShares = latest.cores.map((busy) => fraction(busy, 100));
-  const memory = { text: `mem ${percent(latest.memory.usedPct)}`, tone: toneOf(latest.memory.usedPct, MEMORY_LEVELS) };
+  const memory = { text: `mem ${formatPercent(latest.memory.usedPct)}`, tone: toneOf(latest.memory.usedPct, MEMORY_LEVELS) };
   const loadTone = charts.find(({ id }) => id === "load")?.tone ?? "ok";
   const load = { text: `load ${twoFigures(latest.load.one)}`, tone: loadTone };
   return {
@@ -324,7 +326,7 @@ export function buildSystemView({ host, latest, history, filesystems, processes,
     // label, so the second is memory unless load is worse.
     headline: [
       {
-        text: ["cpu", sparkline(recent, "cpu", now), percent(cpuMinute)].filter((part) => part !== "").join(" "),
+        text: ["cpu", sparkline(recent, "cpu", now), formatPercent(cpuMinute)].filter((part) => part !== "").join(" "),
         tone: toneOf(cpuMinute, CPU_LEVELS),
       },
       worstTone([memory.tone, load.tone]) === memory.tone ? memory : load,
@@ -333,7 +335,7 @@ export function buildSystemView({ host, latest, history, filesystems, processes,
     cores: request
       ? {
           title: `${latest.cores.length} cores`,
-          detail: `busiest ${percent(Math.max(0, ...latest.cores))} · ${latest.cores.filter((busy) => busy >= cpuWarning).length} at ${cpuWarning}% or more`,
+          detail: `busiest ${formatPercent(Math.max(0, ...latest.cores))} · ${latest.cores.filter((busy) => busy >= cpuWarning).length} at ${cpuWarning}% or more`,
           average: coreShares,
           peak: coreShares,
           tones: latest.cores.map((busy) => toneOf(busy, CPU_LEVELS)),

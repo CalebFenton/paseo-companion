@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lenientArray } from "./zod";
 
 /** The fields read from Paseo's workspace descriptors; `extend` it for more. Entries that do not fit are skipped. */
 export const workspaceEntrySchema = z.object({
@@ -20,19 +21,17 @@ export type ActiveWorkspace<Entry extends WorkspaceEntry = WorkspaceEntry> = Ent
 
 /** The `paseo.workspaces.list()` entries that fit `schema` and are not being archived. */
 export function activeWorkspaces<Entry extends WorkspaceEntry>(entries: unknown, schema: z.ZodType<Entry>): ActiveWorkspace<Entry>[] {
-  return z
-    .array(z.unknown())
-    .catch([])
+  return lenientArray(schema)
     .parse(entries)
-    .flatMap((raw) => {
-      const entry = schema.safeParse(raw);
-      if (!entry.success || entry.data.archivingAt) return [];
-      return [
-        {
-          ...entry.data,
-          label: entry.data.title || entry.data.name,
-          directory: entry.data.workspaceDirectory ?? entry.data.projectRootPath,
-        },
-      ];
-    });
+    .flatMap((entry) =>
+      entry.archivingAt
+        ? []
+        : [
+            {
+              ...entry,
+              label: entry.title || entry.name,
+              directory: entry.workspaceDirectory ?? entry.projectRootPath,
+            },
+          ],
+    );
 }

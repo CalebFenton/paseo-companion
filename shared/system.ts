@@ -2,7 +2,7 @@ import { defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { toneSchema } from "./tone.ts";
 
-/** How often the daemon side samples, and an open System screen polls it. */
+/** How often the daemon side samples, and how often an open System screen checks staleness. */
 export const SAMPLE_MS = 2_000;
 
 /** How far back the charts reach. */

@@ -13,7 +13,8 @@ import { createPullRequestsStore } from "./client/pull-requests-store";
 import { createSystemPage, createSystemTrailing, SYSTEM_SCREEN } from "./client/system";
 import { createSystemStore } from "./client/system-store";
 import type { Themed } from "./client/ui";
-import { createUsagePage, createUsageTrailing, USAGE_SCREEN, UsageSettings } from "./client/usage";
+import { createUsagePage, createUsageTrailing, USAGE_SCREEN } from "./client/usage";
+import { UsageSettings } from "./client/usage-settings";
 import { createUsageStore } from "./client/usage-store";
 
 /** A screen and the sidebar footer row that opens it, with the feature's status in the row's trailing slot. */
