@@ -204,7 +204,7 @@ export function createSystemMonitor(sampled: () => void) {
       });
     });
     sampling = false;
-    sampled();
+    if (!lifetime.signal.aborted) sampled();
   };
 
   /** Mounts the plugin may not look into, docker's volumes among them, are left out, as df does. */
@@ -227,12 +227,13 @@ export function createSystemMonitor(sampled: () => void) {
       const paths = new Set(mounts.map((mount) => mount.path));
       for (const mounted of filesystems.keys()) if (!paths.has(mounted)) filesystems.delete(mounted);
       for (const mount of mounts) {
+        if (lifetime.signal.aborted) break;
         if (pending.has(mount.path)) continue;
         // Past this many stuck, the rest go stale rather than starve the daemon's own file reads.
         if (pending.size >= MAX_PENDING_STATFS) break;
         pending.add(mount.path);
         // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time; a dead network mount's never returns, and its last reading stays, aging, until it does
-        await Promise.race([statMount(mount), sleep(STATFS_WAIT_MS)]);
+        await Promise.race([statMount(mount), sleep(STATFS_WAIT_MS, undefined, { signal: lifetime.signal }).catch(() => {})]);
       }
     });
     statting = false;
@@ -298,7 +299,7 @@ export function createSystemMonitor(sampled: () => void) {
   return {
     view: ({ history: request }: SystemRequest, watcher: Watcher): SystemView => {
       const linux = process.platform === "linux";
-      if (request && linux && !watchers.has(watcher)) {
+      if (request && linux && !watcher.signal.aborted && !watchers.has(watcher)) {
         watchers.add(watcher);
         watcher.signal.addEventListener(
           "abort",

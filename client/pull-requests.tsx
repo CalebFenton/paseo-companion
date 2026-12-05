@@ -55,7 +55,7 @@ function RowCard({ row, theme, openWorkspace, checkOut, compact }: RowProps) {
   const openOnGitHub = () => void openExternalUrl(row.url).catch((error: unknown) => setFailure(errorMessage(error)));
   const target = openWorkspace ? row.checkOut : null;
   const startCheckOut = () => {
-    if (!openWorkspace || !target) return;
+    if (checkingOut || !openWorkspace || !target) return;
     setCheckingOut(true);
     setFailure(null);
     checkOut(target)
@@ -248,19 +248,25 @@ export function createPullRequestsSidebar(store: PullRequestsStore) {
     const workspaces = useWorkspaces();
     const [pending, setPending] = useState<string | null>(null);
     const arrived = pending === null ? undefined : workspaces.find(({ id }) => id === pending);
-    // Reads the latest navigation and layout without making them reasons to run the effect again.
-    const open = useEffectEvent((workspace: NonNullable<typeof arrived>) => {
+    const navigateTo = (workspace: NonNullable<typeof arrived>) => {
       props.navigation.openWorkspace(workspace);
       if (props.layout.compact) props.dismiss();
-    });
+    };
+    // Reads the latest navigation and layout without making them reasons to run the effect again.
+    const openArrived = useEffectEvent(navigateTo);
     useEffect(() => {
       if (!arrived) return;
       setPending(null);
-      open(arrived);
+      openArrived(arrived);
     }, [arrived]);
+    const openOrWait = (workspaceId: string) => {
+      const existing = workspaces.find(({ id }) => id === workspaceId);
+      if (existing) navigateTo(existing);
+      else setPending(workspaceId);
+    };
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 12 }}>
-        <PullRequestsList store={store} theme={props.theme} compact openWorkspace={setPending} />
+        <PullRequestsList store={store} theme={props.theme} compact openWorkspace={openOrWait} />
       </ScrollView>
     );
   };

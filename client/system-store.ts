@@ -15,7 +15,7 @@ export interface SystemStore extends LiveStore<LiveState<SystemView, SystemExtra
 }
 
 /** The daemon side pushes every sample; what it pushes widens to charts while a screen is open. */
-export function createSystemStore(client: PluginClientContext): SystemStore {
+export function createSystemStore(client: Pick<PluginClientContext, "subscribe">): SystemStore {
   const live = createLiveStore<SystemView, SystemRequest, SystemExtra>({
     extra: { range: "1h", screens: [] },
     input: ({ range, screens }) => ({ history: screens.length > 0 ? { range, bars: Math.max(...screens) } : null }),
@@ -25,9 +25,13 @@ export function createSystemStore(client: PluginClientContext): SystemStore {
     ...live.store,
     watch(bars) {
       live.update({ screens: [...live.store.getState().screens, bars] });
+      let closed = false;
       return () => {
+        if (closed) return;
+        closed = true;
         const screens = [...live.store.getState().screens];
-        screens.splice(screens.indexOf(bars), 1);
+        const index = screens.indexOf(bars);
+        if (index >= 0) screens.splice(index, 1);
         live.update({ screens });
       };
     },

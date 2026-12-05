@@ -1,44 +1,64 @@
 import type { PluginSubscriptionContext } from "@getpaseo/plugin/server";
 
-interface Subscriber<Input, Event> {
+type FeedContext<Event> = Pick<PluginSubscriptionContext<Event>, "signal" | "push">;
+
+interface Subscriber<Input, Event, Context extends FeedContext<Event>> {
   input: Input;
-  context: PluginSubscriptionContext<Event>;
+  context: Context;
   /** The last event pushed, as JSON, so an unchanged view is not sent again. */
   sent: string | null;
-  /** One send at a time, so a slow compute cannot land after a newer one. */
-  queue: Promise<void>;
+  running: boolean;
+  /** Another publish arrived while a compute/push was in flight; coalesced to one trailing run. */
+  dirty: boolean;
 }
 
 /**
  * The subscribers to one plugin subscription. Each gets what `compute` makes of its own input on
  * subscribing, then on every `publish` that changed it, with its own context, the same one each time.
- * A failed compute leaves it the last one.
+ * A failed compute or push leaves `sent` untouched so the next publish retries.
  */
-export function createFeed<Input, Event>(
+export function createFeed<Input, Event, Context extends FeedContext<Event> = PluginSubscriptionContext<Event>>(
   name: string,
-  compute: (input: Input, context: PluginSubscriptionContext<Event>) => Event | Promise<Event>,
+  compute: (input: Input, context: NoInfer<Context>) => Event | Promise<Event>,
 ) {
-  const subscribers = new Set<Subscriber<Input, Event>>();
+  const subscribers = new Set<Subscriber<Input, Event, Context>>();
 
-  const deliver = async (subscriber: Subscriber<Input, Event>) => {
-    if (subscriber.context.signal.aborted) return;
+  // Helper prevents control-flow narrowing of `signal.aborted` across `await`, since abort fires asynchronously.
+  const isAborted = (subscriber: Subscriber<Input, Event, Context>) => subscriber.context.signal.aborted;
+
+  const pump = async (subscriber: Subscriber<Input, Event, Context>): Promise<void> => {
+    subscriber.running = true;
     try {
-      const event = await compute(subscriber.input, subscriber.context);
-      const json = JSON.stringify(event);
-      if (json === subscriber.sent) return;
-      subscriber.sent = json;
-      await subscriber.context.push(event);
-    } catch (error) {
-      console.error(`${name}: computing an event failed`, error);
+      while (subscriber.dirty && !isAborted(subscriber)) {
+        subscriber.dirty = false;
+        try {
+          // oxlint-disable-next-line eslint/no-await-in-loop -- serializes delivery per subscriber so a slow compute cannot land after a newer one
+          const event = await compute(subscriber.input, subscriber.context);
+          if (isAborted(subscriber)) return;
+          const json = JSON.stringify(event);
+          if (json === subscriber.sent) continue;
+          // oxlint-disable-next-line eslint/no-await-in-loop -- push completes before marking sent or starting the next coalesced run
+          await subscriber.context.push(event);
+          subscriber.sent = json;
+        } catch (error) {
+          console.error(`${name}: computing an event failed`, error);
+        }
+      }
+    } finally {
+      subscriber.running = false;
     }
   };
-  const send = (subscriber: Subscriber<Input, Event>) => {
-    subscriber.queue = subscriber.queue.then(() => deliver(subscriber));
+
+  const send = (subscriber: Subscriber<Input, Event, Context>) => {
+    if (subscriber.context.signal.aborted) return;
+    subscriber.dirty = true;
+    if (!subscriber.running) void pump(subscriber);
   };
 
   return {
-    handle: (input: Input, context: PluginSubscriptionContext<Event>): void => {
-      const subscriber: Subscriber<Input, Event> = { input, context, sent: null, queue: Promise.resolve() };
+    handle: (input: Input, context: Context): void => {
+      if (context.signal.aborted) return;
+      const subscriber: Subscriber<Input, Event, Context> = { input, context, sent: null, running: false, dirty: false };
       subscribers.add(subscriber);
       context.signal.addEventListener(
         "abort",

@@ -50,6 +50,13 @@ export function createLiveStore<Snapshot, Input, Extra extends object = object>(
   const listeners = new Set<() => void>();
   const lifetime = new AbortController();
   let current: { key: string; handle: PluginSubscriptionHandle } | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const clearRetry = () => {
+    if (retryTimer === undefined) return;
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+  };
 
   const publish = (patch: Partial<Live<Snapshot>> | Partial<Extra>) => {
     if (lifetime.signal.aborted) return;
@@ -59,6 +66,7 @@ export function createLiveStore<Snapshot, Input, Extra extends object = object>(
   const failed = (error: unknown) => publish({ error: errorMessage(error) });
 
   const connect = () => {
+    clearRetry();
     if (lifetime.signal.aborted) return;
     const input = options.input(state);
     const key = JSON.stringify(input);
@@ -69,7 +77,9 @@ export function createLiveStore<Snapshot, Input, Extra extends object = object>(
       if (current?.handle !== handle) return;
       current = undefined;
       if (error !== undefined) failed(error);
-      setTimeout(connect, RESUBSCRIBE_MS);
+      if (lifetime.signal.aborted) return;
+      clearRetry();
+      retryTimer = setTimeout(connect, RESUBSCRIBE_MS);
     };
     const handle = options.subscribe(input, (snapshot) => publish({ snapshot, error: null }), {
       signal: lifetime.signal,
@@ -91,7 +101,8 @@ export function createLiveStore<Snapshot, Input, Extra extends object = object>(
         };
       },
       dispose: () => {
-        // Aborting releases the subscription and turns a pending retry into a no-op.
+        // Aborting releases the subscription and cancels any pending retry timer.
+        clearRetry();
         lifetime.abort();
         listeners.clear();
       },
