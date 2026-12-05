@@ -19,7 +19,7 @@ A Paseo plugin: Usage, Pull requests, and System screens. [README.md](README.md)
 
 The server decides and words everything; the client renders the view it receives. When a screen needs a new fact, add it to the view in `server/<feature>/view.ts` and its type in `shared/`, not a computation in `client/`.
 
-TypeScript project references enforce the boundaries: `tsconfig.client.json` covers `client/` and `shared/` without Node types, and `tsconfig.server.json` covers the rest. A client import of `server/` fails `tsc -b`. Files in `shared/` import each other with the `.ts` extension, so the scripts can load them under plain Node.
+TypeScript project references enforce the boundaries: `tsconfig.client.json` covers `client/` and `shared/` without Node types, and `tsconfig.server.json` covers the rest. A client import of `server/` fails `tsc -b`.
 
 The plugin SDK's contract is its type declarations, under `node_modules/@getpaseo/plugin/dist/`.
 
@@ -27,16 +27,18 @@ Paseo gives the client its own `react` and `react-native` at run time, so their 
 
 ## Checks
 
-`npm install` installs a prek pre-commit hook (`.pre-commit-config.yaml`). Each commit runs, in order:
+- Set up a clone: `npm install` (installs dependencies and both `pre-commit` and `pre-push` hooks via `prek`).
+- Run one check by hand: `npx prek run <id> --files <paths>` (or `npm run <script>`: `format`, `lint`, `typecheck`, `knip`, `dupes`, `test`, `lint:md`).
+- Run all checks across both stages: `npm run check`.
 
-1. Fixers: `oxfmt`, trailing whitespace, final newline, line endings.
-2. In parallel: `oxlint` with type-aware rules (`.oxlintrc.json`), `tsc -b`, `knip` (unused files, exports, and dependencies), `jscpd` (duplicated code), `vitest`, `rumdl` (Markdown), secret and large-file checks, and the private-text check.
+Hooks live in `.pre-commit-config.yaml` and run in CI (`.github/workflows/ci.yml`):
 
-All of them take a few seconds. `npm run check` runs every hook on every file. Each tool also has its own script: `format`, `lint`, `typecheck`, `knip`, `dupes`, `test`, `lint:md`.
+- **pre-commit**: fixers first (`oxfmt`, trailing whitespace, final newline, line endings), then in parallel: built-in syntax and hygiene checks, `betterleaks` (staged), `typos`, `private-text`, lockfile agreement, `oxlint` (type-aware), `tsc -b`, `vitest`, and `rumdl`.
+- **pre-push**: `betterleaks` (full history), `knip`, and `jscpd`.
 
 A view test compares its view with `fixtures/<feature>.view.json`. When a change is meant to alter a view, run `npx vitest run -u` and read the fixture diff: every changed value must be one the change intended.
 
-This repository is public. A fixture captured from a live host carries its owner's names, hostnames, addresses, and paths; replace them with neutral ones (`acme`, `example.org`, `/home/me`, `192.0.2.0/24`) before committing. The private-text hook enforces this with patterns from `.private-patterns`, an untracked file each owner keeps; `scripts/check-private.ts` documents it.
+This repository is public. A fixture captured from a live host carries its owner's names, hostnames, addresses, and paths; replace them with neutral ones (`acme`, `example.org`, `/home/me`, `192.0.2.0/24`) before committing. The `private-text` hook (`scripts/check-private.ts`) enforces built-in shapes (MAC addresses, RFC 1918 IPv4, personal `/home/<user>` or `/Users/<user>` paths) plus owner regexes from `~/.config/private-patterns` and `<git-common-dir>/private-patterns`, both shared across all worktrees.
 
 `npm run e2e` checks the plugin end to end. It is not part of the hook, because it reloads the plugin in the running daemon and needs `gh` and `omp` signed in.
 

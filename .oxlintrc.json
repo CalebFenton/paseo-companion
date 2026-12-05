@@ -71,6 +71,16 @@
       // Command-line scripts and the live test report to the terminal.
       "files": ["scripts/**", "e2e/**"],
       "rules": { "eslint/no-console": "off" }
+    },
+    {
+      // Plain Node loads scripts/ and the shared/ modules they import directly, so relative imports keep their .ts extension.
+      "files": ["shared/*.ts", "scripts/*.ts"],
+      "rules": { "import/extensions": ["error", "always", { "ignorePackages": true }] }
+    },
+    {
+      // Vitest resolves extensionless imports in test files.
+      "files": ["**/*.test.ts"],
+      "rules": { "import/extensions": "off" }
     }
   ]
 }

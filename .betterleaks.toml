@@ -1,10 +1,13 @@
-# The pre-commit hook passes this file with --config; pass it the same way to a scan by hand.
+# The pre-commit and pre-push hooks pass this file with --config; pass it the same way to a scan by hand.
 [extend]
 useDefault = true
 
-# The usage view keys each account by a SHA-256 of its login, which the generic key rule takes for a secret.
+# The usage view keys each account by a SHA-256 of its login, which generic-api-key takes for a secret.
+# Scoped to generic-api-key via targetRules: a global [[allowlists]] with `paths` becomes a prefilter that
+# skips scanning the entire file even when `condition = "AND"` is set.
 [[allowlists]]
 description = "Account ids in the usage view snapshot"
+targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''^fixtures/usage\.view\.json$''']
 regexes = ['''^[0-9a-f]{64}$''']

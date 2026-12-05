@@ -1,0 +1,8 @@
+# Spell check config for typos (https://github.com/crate-ci/typos), run by prek at commit.
+[files]
+# Captured fixtures, npm's lockfile, and third-party font/license assets keep their bytes.
+extend-exclude = ["fixtures/**", "package-lock.json", "brand/fonts/**"]
+
+[default.extend-identifiers]
+# Plural of PNG in scripts/project-icons.ts (`writes the PNGs to <dir>`).
+PNGs = "PNGs"

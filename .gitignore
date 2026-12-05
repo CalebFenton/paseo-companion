@@ -1,5 +1,5 @@
 node_modules/
 # Each machine's own project icon spec; scripts/project-icons.example.json shows its form.
 scripts/project-icons.json
-# The private-text hook's patterns; committing them would publish what they guard.
+# Legacy location for private-text patterns (now read from ~/.config/private-patterns or <git-common-dir>/private-patterns).
 .private-patterns
