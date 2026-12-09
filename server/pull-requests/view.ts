@@ -96,6 +96,19 @@ function quiet({ approved, pr }: Assessed, now: number): string {
   return approved ? "approved" : `waiting ${age(pr, now)}`;
 }
 
+/** The count worded, or null when there are none. */
+function some(count: number, one: string, many?: string): string | null {
+  return count > 0 ? plural(count, one, many) : null;
+}
+
+function stuckReasons(attention: Extract<Attention, { kind: "stuck" }>, waited: string): (string | null)[] {
+  return [
+    attention.untracked ? "not in Paseo" : null,
+    attention.unasked ? `no reviewer asked for ${waited}` : null,
+    attention.draft ? "draft" : null,
+  ];
+}
+
 /**
  * Why the item is listed: "2 open threads · 1 new review", "new commits · asked again", "waiting
  * 3d". Others' approved pull requests have a section of their own, so only the viewer's own say "approved".
@@ -107,25 +120,21 @@ function reasons(item: Assessed, now: number): (string | null)[] {
   switch (attention.kind) {
     case "respond":
       return [
-        attention.openThreads > 0 ? plural(attention.openThreads, "open thread") : null,
-        attention.newReviews > 0 ? plural(attention.newReviews, "new review") : null,
-        attention.newComments > 0 ? plural(attention.newComments, "new comment") : null,
+        some(attention.openThreads, "open thread"),
+        some(attention.newReviews, "new review"),
+        some(attention.newComments, "new comment"),
         approval,
       ];
     case "rereview":
       return [
         attention.newCommits ? "new commits" : null,
-        attention.authorReplies > 0 ? plural(attention.authorReplies, "reply", "replies") : null,
+        some(attention.authorReplies, "reply", "replies"),
         attention.requested ? "asked again" : null,
       ];
     case "review":
       return [`waiting ${age(pr, now)}`];
     case "stuck":
-      return [
-        attention.untracked ? "not in Paseo" : null,
-        attention.unasked ? `no reviewer asked for ${age(pr, now)}` : null,
-        attention.draft ? "draft" : null,
-      ];
+      return stuckReasons(attention, age(pr, now));
     case "merge":
       return [approval];
     case "checks":
@@ -153,16 +162,25 @@ function stackParts(stack: Assessed["stack"]): (string | null)[] {
   return [lower, above.length > 0 ? above.map((number) => `↑#${number}`).join(" ") : null];
 }
 
+/** Checking out a pull request no workspace holds, in a repository Paseo has a project for. */
+function checkOutOf({ workspace, pr }: Assessed, projects: ReadonlyMap<string, string>): CheckOutTarget | null {
+  const { nameWithOwner } = pr.repository;
+  const slash = nameWithOwner.indexOf("/");
+  if (workspace !== null || slash <= 0 || !projects.has(nameWithOwner.toLowerCase())) return null;
+  const pullRequest = { owner: nameWithOwner.slice(0, slash), repo: nameWithOwner.slice(slash + 1), number: pr.number };
+  return { pullRequest, title: `#${pr.number} ${pr.title}` };
+}
+
+function approvalOf({ approved, mergeable }: Assessed): PullRequestRow["approval"] {
+  if (!approved) return null;
+  return mergeable ? "ready" : "approved";
+}
+
 function rowOf(item: Assessed, projects: ReadonlyMap<string, string>, now: number): PullRequestRow {
   const { workspace, pr } = item;
   const author = pr.viewerDidAuthor ? null : (pr.author?.login ?? null);
   const { nameWithOwner } = pr.repository;
-  const slash = nameWithOwner.indexOf("/");
-  const repo = nameWithOwner.slice(slash + 1);
-  const checkOut: CheckOutTarget | null =
-    workspace === null && slash > 0 && projects.has(nameWithOwner.toLowerCase())
-      ? { pullRequest: { owner: nameWithOwner.slice(0, slash), repo, number: pr.number }, title: `#${pr.number} ${pr.title}` }
-      : null;
+  const repo = nameWithOwner.slice(nameWithOwner.indexOf("/") + 1);
   return {
     key: workspace?.id ?? pr.url,
     title: workspace?.name ?? pr.title,
@@ -173,9 +191,9 @@ function rowOf(item: Assessed, projects: ReadonlyMap<string, string>, now: numbe
       author ? `by ${author}` : null,
       workspace ? `#${pr.number}` : `${repo}#${pr.number}`,
     ]),
-    approval: item.approved ? (item.mergeable ? "ready" : "approved") : null,
+    approval: approvalOf(item),
     workspaceId: workspace?.id ?? null,
-    checkOut,
+    checkOut: checkOutOf(item, projects),
     repository: nameWithOwner,
     url: pr.url,
   };

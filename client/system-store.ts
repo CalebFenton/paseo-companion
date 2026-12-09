@@ -10,8 +10,8 @@ interface SystemExtra {
 
 export interface SystemStore extends LiveStore<LiveState<SystemView, SystemExtra>> {
   /** A screen opened, wanting `bars` bars per chart; returns its closing. */
-  watch(bars: number): () => void;
-  setRange(range: Range): void;
+  watch: (bars: number) => () => void;
+  setRange: (range: Range) => void;
 }
 
 /** The daemon side pushes every sample; what it pushes widens to charts while a screen is open. */

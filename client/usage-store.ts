@@ -22,6 +22,7 @@ interface DirectoryAgent {
 }
 
 interface AgentInfo {
+  workspaceId: string;
   ref: AgentRef;
   /** Paseo's running totals for the session; null until the provider reports them. */
   tokens: number | null;
@@ -35,21 +36,27 @@ interface UsageExtra {
 export type UsageState = LiveState<UsageView, UsageExtra>;
 export type UsageStore = RefreshableStore<UsageState>;
 
-function readAgent(agent: DirectoryAgent): AgentInfo | null {
-  const model = agent.runtimeInfo?.model ?? agent.model;
-  if (!agent.workspaceId || agent.archivedAt) return null;
-  const usage = agent.lastUsage;
-  const tokens = (usage?.inputTokens ?? 0) + (usage?.cachedInputTokens ?? 0) + (usage?.outputTokens ?? 0);
-  const ref: AgentRef = {
+/** Every token the session read, cached, and wrote; null before the provider reports any. */
+function sessionTokens(usage: DirectoryAgent["lastUsage"]): number | null {
+  return (usage?.inputTokens ?? 0) + (usage?.cachedInputTokens ?? 0) + (usage?.outputTokens ?? 0) || null;
+}
+
+function agentRef(agent: DirectoryAgent): AgentRef {
+  return {
     agentId: agent.id,
     provider: agent.provider,
-    model,
+    model: agent.runtimeInfo?.model ?? agent.model,
     sessionId: agent.runtimeInfo?.sessionId ?? agent.persistence?.sessionId ?? null,
   };
+}
+
+function readAgent(agent: DirectoryAgent): AgentInfo | null {
+  if (!agent.workspaceId || agent.archivedAt) return null;
   return {
-    ref,
-    tokens: tokens || null,
-    costUsd: usage?.totalCostUsd ?? null,
+    workspaceId: agent.workspaceId,
+    ref: agentRef(agent),
+    tokens: sessionTokens(agent.lastUsage),
+    costUsd: agent.lastUsage?.totalCostUsd ?? null,
   };
 }
 
@@ -96,6 +103,6 @@ export function createUsageStore(client: PluginClientContext): UsageStore {
 
   return {
     ...live.store,
-    refresh: () => live.refreshWith(({ agents }) => client.rpc(usageRpc, { agents, refresh: true })),
+    refresh: () => live.refreshWith(async ({ agents }) => client.rpc(usageRpc, { agents, refresh: true })),
   };
 }

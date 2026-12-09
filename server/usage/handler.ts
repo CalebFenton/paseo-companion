@@ -36,7 +36,7 @@ export function createUsageLoader(changed: () => void): LoadUsage {
     const profiles = await Promise.all(
       listProfiles().map(async (profile) => {
         const ageMs = focus === undefined || focus === profile ? maxAgeMs : Number.POSITIVE_INFINITY;
-        const { value, error } = await runFor(profile).get(ageMs, () => runOmpUsage(profile));
+        const { value, error } = await runFor(profile).get(ageMs, async () => runOmpUsage(profile));
         return { profile, usage: value, error };
       }),
     );
@@ -63,7 +63,7 @@ export function createUsageHandler(load: LoadUsage, changed: () => void) {
   const paseoUsage = createCachedRead<unknown>({ settled: changed });
 
   const readProviders = async (paseo: PluginHandlerContext["paseo"]) => {
-    const read = () =>
+    const read = async () =>
       paseo.config.get().then(
         ({ config: daemon }) => daemon.providers,
         (error: unknown) => {
@@ -73,7 +73,8 @@ export function createUsageHandler(load: LoadUsage, changed: () => void) {
       );
     return (await config.get(CONFIG_MAX_AGE_MS, read)).value;
   };
-  const askPaseo = (paseo: PluginHandlerContext["paseo"], maxAgeMs: number) => paseoUsage.get(maxAgeMs, () => paseo.providers.listUsage());
+  const askPaseo = async (paseo: PluginHandlerContext["paseo"], maxAgeMs: number) =>
+    paseoUsage.get(maxAgeMs, async () => paseo.providers.listUsage());
 
   return {
     view: async (input: RpcInput<typeof usageRpc>, { paseo }: PluginHandlerContext): Promise<UsageView> => {

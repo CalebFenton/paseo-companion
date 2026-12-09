@@ -58,7 +58,7 @@ export interface GitHub {
   /** The server has GitHub's own stacked pull requests. */
   nativeStacks: boolean;
   /** Runs every query at once as the user gh is signed in as: raw answers by id, `{ error }` for a failed one. */
-  query(queries: readonly GitHubQuery[]): Promise<Record<string, unknown>>;
+  query: (queries: readonly GitHubQuery[]) => Promise<Record<string, unknown>>;
 }
 
 /** `directories`: where gh may run, in order of preference. */
@@ -76,7 +76,7 @@ export async function openGitHub(directories: readonly string[]): Promise<GitHub
     nativeStacks: nativeStacks ?? false,
     async query(queries) {
       const answers = await Promise.all(
-        queries.map(({ id, query }) =>
+        queries.map(async ({ id, query }) =>
           graphql(query, cwd).then(
             (answer) => [id, answer] as const,
             (reason: unknown) => [id, { error: errorMessage(reason) }] as const,

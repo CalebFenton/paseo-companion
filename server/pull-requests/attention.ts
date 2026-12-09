@@ -52,29 +52,39 @@ export interface Assessed {
   attention: Attention | null;
 }
 
-/** Feedback on the viewer's pull request newer than their last commit, push, comment, or review. */
-function feedback(pr: PullRequest, viewer: string): Attention | null {
-  const items = pr.timelineItems.nodes;
+/** When the viewer last acted on their pull request: their latest commit, push, comment, or review. */
+function lastOwnActivity(pr: PullRequest, viewer: string): number {
   let lastOwn = Math.max(0, ...pr.commits.nodes.map(({ commit }) => epoch(commit.committedDate) ?? 0));
-  for (const item of items) {
+  for (const item of pr.timelineItems.nodes) {
     const own = item.__typename === "HeadRefForcePushedEvent" ? item.actor?.login === viewer : item.viewerDidAuthor;
     const at = epoch(item.__typename === "PullRequestReview" ? item.submittedAt : item.createdAt);
     if (own && at !== null) lastOwn = Math.max(lastOwn, at);
   }
+  return lastOwn;
+}
+
+/** Comments, and reviews in a feedback state, by people other than the viewer since `since`. */
+function newFeedback(pr: PullRequest, since: number): { newReviews: number; newComments: number } {
   let newReviews = 0;
   let newComments = 0;
-  for (const item of items) {
+  for (const item of pr.timelineItems.nodes) {
     if (item.__typename === "HeadRefForcePushedEvent" || item.viewerDidAuthor || item.author?.__typename === "Bot") {
       continue;
     }
     if (item.__typename === "IssueComment") {
       const at = epoch(item.createdAt);
-      if (at !== null && at > lastOwn) newComments += 1;
+      if (at !== null && at > since) newComments += 1;
     } else if (FEEDBACK_STATES[item.state]) {
       const at = epoch(item.submittedAt);
-      if (at !== null && at > lastOwn) newReviews += 1;
+      if (at !== null && at > since) newReviews += 1;
     }
   }
+  return { newReviews, newComments };
+}
+
+/** Feedback on the viewer's pull request newer than their last commit, push, comment, or review. */
+function feedback(pr: PullRequest, viewer: string): Attention | null {
+  const { newReviews, newComments } = newFeedback(pr, lastOwnActivity(pr, viewer));
   const openThreads = pr.reviewThreads.nodes.filter(
     (thread) => !thread.isResolved && thread.comments.nodes.at(-1)?.viewerDidAuthor === false,
   ).length;
@@ -174,6 +184,23 @@ function authorAttention(
   return stuck(pr, workspace);
 }
 
+/**
+ * Whether merging it now lands it: as the highest landable layer of a stack the forge lands whole,
+ * or as a ready pull request on a long-lived branch. `landsWith`: the layers below that land with it.
+ * `landsHigher`: a higher landable layer lands it instead.
+ */
+function landing(
+  pr: PullRequestSummary,
+  below: NonNullable<Assessed["stack"]>["below"],
+): { mergeable: boolean; landsHigher: boolean; landsWith: number[] } {
+  const landable = landableLayers(pr);
+  if (landable === null) {
+    return { mergeable: !pr.isDraft && MERGE_READY[pr.mergeStateStatus] === true && below === null, landsHigher: false, landsWith: [] };
+  }
+  const mergeable = landable.at(-1) === pr.number;
+  return { mergeable, landsHigher: landable.includes(pr.number) && !mergeable, landsWith: mergeable ? landable.slice(0, -1) : [] };
+}
+
 export interface WorkspaceRead {
   workspace: Workspace;
   /** Null when GitHub returned nothing for it. */
@@ -253,9 +280,7 @@ export function assess(
   placed.sort((a, b) => (firstIndex.get(a.root) ?? 0) - (firstIndex.get(b.root) ?? 0) || a.depth - b.depth);
   return placed.flatMap(({ entry: { workspace, pr, below } }) => {
     const approved = isApproved(pr);
-    const landable = landableLayers(pr);
-    const mergeable = landable ? landable.at(-1) === pr.number : !pr.isDraft && MERGE_READY[pr.mergeStateStatus] === true && below === null;
-    const landsHigher = landable !== null && landable.includes(pr.number) && !mergeable;
+    const { mergeable, landsHigher, landsWith } = landing(pr, below);
     // Only the viewer's own pull requests carry review threads; review requests are never theirs.
     const attention =
       "reviewThreads" in pr && pr.viewerDidAuthor
@@ -264,7 +289,6 @@ export function assess(
     // Only a workspace's badge shows a pull request needing nothing.
     if (!attention && !workspace) return [];
     const above = aboveByKey.get(keyOf(pr)) ?? [];
-    const landsWith = landable && mergeable ? landable.slice(0, -1) : [];
     return [
       {
         workspace,

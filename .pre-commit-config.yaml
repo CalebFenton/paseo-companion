@@ -92,6 +92,23 @@ repos:
         stages: [pre-commit]
         priority: 10
 
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        # Offline: the online audits query GitHub on every run and need a token.
+        args: [--offline]
+        stages: [pre-commit]
+        priority: 10
+
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      # Format only; check-toml covers syntax, and taplo's lint fetches a schema catalog over the network on every run.
+      - id: taplo-format
+        stages: [pre-commit]
+        priority: 0
+
   - repo: local
     hooks:
       - id: no-private-patterns-file

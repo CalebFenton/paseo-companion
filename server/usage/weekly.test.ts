@@ -65,7 +65,7 @@ it("orders by outlook, then the soonest reset, but a full account by when its la
     account("onTrackSoon", [{ usedPct: 50, resetsAt: now + 2 * DAY_MS }]),
     account("unused", [{ usedPct: 10, resetsAt: now + 12 * HOUR_MS }]),
   ];
-  expect(accounts.toSorted(byUseOrder(now)).map(({ id }) => id)).toEqual([
+  expect(accounts.toSorted(byUseOrder(now)).map(({ id }) => id)).toStrictEqual([
     "unused",
     "onTrackSoon",
     "onTrackLate",
@@ -82,6 +82,6 @@ it("offers a usable full reset only while the weekly limit stays full for more t
   const full = (backInMs: number, usable = true) =>
     account("full", [{ usedPct: 100, resetsAt: now + backInMs }], { resets: [{ ...reset, usable }] });
   expect(redeemable(full(DAY_MS), now)).toBeNull();
-  expect(redeemable(full(DAY_MS + MINUTE_MS), now)).toEqual({ backAt: now + DAY_MS + MINUTE_MS });
+  expect(redeemable(full(DAY_MS + MINUTE_MS), now)).toStrictEqual({ backAt: now + DAY_MS + MINUTE_MS });
   expect(redeemable(full(2 * DAY_MS, false), now)).toBeNull();
 });

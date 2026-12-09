@@ -11,10 +11,10 @@ export interface CachedValue<T> {
 
 export interface CachedRead<T> {
   /** The latest result, if any, reusing it when no older than `maxAgeMs`; else the read in flight, or a new `read`. */
-  get(maxAgeMs: number, read: () => Promise<T>): Promise<CachedValue<T>>;
-  latest(): CachedValue<T> | undefined;
+  get: (maxAgeMs: number, read: () => Promise<T>) => Promise<CachedValue<T>>;
+  latest: () => CachedValue<T> | undefined;
   /** The next `get` reads again. */
-  invalidate(): void;
+  invalidate: () => void;
 }
 
 /**
@@ -27,8 +27,8 @@ export function createCachedRead<T>({ now = Date.now, settled }: { now?: () => n
   let pending: Promise<CachedValue<T>> | undefined;
   let invalid = false;
   return {
-    get(maxAgeMs, read) {
-      if (latest && !invalid && now() - latest.at <= maxAgeMs) return Promise.resolve(latest);
+    async get(maxAgeMs, read) {
+      if (latest && !invalid && now() - latest.at <= maxAgeMs) return latest;
       if (pending) return pending;
       invalid = false;
       pending = read()

@@ -22,9 +22,9 @@ function tenths(value: number): number {
 
 export interface History {
   /** Takes a sample, each reading to one decimal; returns the minute it closed by starting the next one, for persisting. */
-  add(at: number, point: Point): Row | null;
+  add: (at: number, point: Point) => Row | null;
   /** Rows from `from` on: samples where they reach back that far, else minutes, the open one included. */
-  rows(from: number, now: number): Row[];
+  rows: (from: number, now: number) => Row[];
 }
 
 interface OpenMinute {

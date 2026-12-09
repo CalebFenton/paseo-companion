@@ -148,7 +148,7 @@ function stubPlugin(views: Views, page: WebSocketRoute): void {
 async function openPaseo(page: Page, now: number, views: Views): Promise<void> {
   // The client words times relative to the clock ("Updated 2m ago"), so it reads the fixture's time.
   await page.clock.setFixedTime(now);
-  await page.route(`${ORIGIN}/**`, (route) => {
+  await page.route(`${ORIGIN}/**`, async (route) => {
     const file = join(WEB_UI, decodeURIComponent(new URL(route.request().url()).pathname));
     const served = existsSync(file) && statSync(file).isFile() ? file : join(WEB_UI, "index.html");
     return route.fulfill({ body: readFileSync(served), contentType: CONTENT_TYPES[extname(served)] ?? "application/octet-stream" });

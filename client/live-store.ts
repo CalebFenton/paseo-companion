@@ -27,9 +27,9 @@ export interface RefreshableStore<State> extends LiveStore<State> {
 
 export interface LiveStoreHandle<Snapshot, Input, Extra extends object> {
   store: LiveStore<LiveState<Snapshot, Extra>>;
-  update(patch: Partial<Extra>): void;
+  update: (patch: Partial<Extra>) => void;
   /** Runs a forced read with the current input, whose answer the daemon side also pushes to every subscriber. */
-  refreshWith(read: (input: Input) => Promise<Snapshot>): void;
+  refreshWith: (read: (input: Input) => Promise<Snapshot>) => void;
   /** Aborts on dispose. */
   signal: AbortSignal;
 }
@@ -43,8 +43,8 @@ const RESUBSCRIBE_MS = 5_000;
  */
 export function createLiveStore<Snapshot, Input, Extra extends object = object>(options: {
   extra: Extra;
-  input(state: LiveState<Snapshot, Extra>): Input;
-  subscribe(input: Input, onEvent: (snapshot: Snapshot) => void, options: PluginSubscribeOptions): PluginSubscriptionHandle;
+  input: (state: LiveState<Snapshot, Extra>) => Input;
+  subscribe: (input: Input, onEvent: (snapshot: Snapshot) => void, options: PluginSubscribeOptions) => PluginSubscriptionHandle;
 }): LiveStoreHandle<Snapshot, Input, Extra> {
   let state: LiveState<Snapshot, Extra> = { ...options.extra, snapshot: null, error: null, refreshing: false };
   const listeners = new Set<() => void>();

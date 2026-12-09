@@ -3,8 +3,11 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import { RANGES } from "../../shared/system";
 import { createHistory, type Row, rowSchema } from "./history";
-import { busiestProcesses, measure, type ProcFiles, parseMounts, parseProc, parseProcesses, type Sample, topProcess } from "./proc";
-import { buildSystemView, pointOf } from "./view";
+import { pointOf } from "./charts";
+import { parseMounts } from "./mounts";
+import { busiestProcesses, parseProcesses, topProcess } from "./processes";
+import { measure, type ProcFiles, parseProc, type Sample } from "./proc";
+import { buildSystemView } from "./view";
 
 const procFilesSchema = z.object({
   stat: z.string(),
@@ -114,8 +117,8 @@ function secondReading(one: number) {
 
 it("names load in the sidebar headline in place of memory once load is the worse reading", () => {
   // The recorded host has 60 cores and 27% memory in use: load warns from 120 (two per core).
-  expect(secondReading(119)).toEqual({ text: "mem 27%", tone: "ok" });
-  expect(secondReading(150)).toEqual({ text: "load 150", tone: "warning" });
+  expect(secondReading(119)).toStrictEqual({ text: "mem 27%", tone: "ok" });
+  expect(secondReading(150)).toStrictEqual({ text: "load 150", tone: "warning" });
 });
 
 /** /proc files of a host with nothing to read but `stat` and `diskstats`. */
@@ -139,12 +142,12 @@ it("counts a disk's bytes once, not again through its partition", () => {
   const stat = "cpu  0 0 0 0 0 0 0 0";
   const sample = measure(parseProc(procFiles(stat, sdaDiskstats(1_000)), 0), parseProc(procFiles(stat, sdaDiskstats(3_000)), 2_000));
   // 2,000 sectors of 512 bytes over 2 seconds.
-  expect(sample.disk).toEqual({ read: 512_000, written: 0 });
+  expect(sample.disk).toStrictEqual({ read: 512_000, written: 0 });
 });
 
 it("undoes the kernel's octal escapes in mount paths", () => {
   const mountinfo = "36 25 8:17 / /mnt/backup\\040disk rw,relatime shared:1 - ext4 /dev/sdb1 rw,errors=remount-ro\n";
-  expect(parseMounts(mountinfo)).toEqual([{ path: "/mnt/backup disk", type: "ext4", source: "/dev/sdb1" }]);
+  expect(parseMounts(mountinfo)).toStrictEqual([{ path: "/mnt/backup disk", type: "ext4", source: "/dev/sdb1" }]);
 });
 
 it("counts used space as df does: of the space users can fill, root's reserve left out", () => {
@@ -160,5 +163,5 @@ it("counts used space as df does: of the space users can fill, root's reserve le
     now: 0,
     error: null,
   });
-  expect(view.filesystems.map(({ value, fraction }) => ({ value, fraction }))).toEqual([{ value: "78%", fraction: 0.778 }]);
+  expect(view.filesystems.map(({ value, fraction }) => ({ value, fraction }))).toStrictEqual([{ value: "78%", fraction: 0.778 }]);
 });

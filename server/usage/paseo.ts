@@ -64,7 +64,7 @@ const DISPLAY_NAME = /^(.*) \((.+)\)$/;
 export function readPaseoAccounts(listed: unknown, skip: (sourceId: string) => boolean, now: number): Account[] {
   return listSchema.parse(listed).providers.flatMap((entry): Account[] => {
     if (skip(entry.providerId)) return [];
-    const [, sourceLabel = entry.displayName, login] = entry.displayName.match(DISPLAY_NAME) ?? [];
+    const [, sourceLabel = entry.displayName, login] = DISPLAY_NAME.exec(entry.displayName) ?? [];
     const omp = OMP_PROVIDER_BY_SOURCE[entry.providerId];
     const available = entry.status === "available";
     const readAt = epoch(entry.fetchedAt) ?? now;

@@ -72,7 +72,7 @@ export function createPullRequestsHandler(changed: () => void) {
   return {
     view: async (input: RpcInput<typeof pullRequestsRpc>, context: PluginHandlerContext): Promise<PullRequestsSnapshot> => {
       const maxAgeMs = input.refresh || readSoon ? REFRESH_MAX_AGE_MS : SNAPSHOT_MAX_AGE_MS;
-      const { value, error } = await reads.get(maxAgeMs, () => load(context));
+      const { value, error } = await reads.get(maxAgeMs, async () => load(context));
       return { view: value?.view ?? null, fetchedAt: value?.fetchedAt ?? null, error };
     },
 

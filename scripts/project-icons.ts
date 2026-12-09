@@ -56,12 +56,12 @@ const { values } = parseArgs({ options: { out: { type: "string" }, reset: { type
 const spec = specSchema.parse(JSON.parse(readFileSync(new URL("./project-icons.json", import.meta.url), "utf8")));
 const icons = Object.entries(spec).map(([root, entry]) => ({ root, png: iconPng(entry) }));
 
-if (values.out === undefined) {
+/** Sets each target's icon on the Paseo project with its root path, or resets it to automatic for a null `png`. */
+async function setProjectIcons(targets: readonly { root: string; png: Buffer | null }[]): Promise<void> {
   const client = await connectToDaemon();
   try {
     const { projects } = projectsSchema.parse(await client.listProjects());
     const idByRoot = new Map(projects.map(({ projectId, projectRootPath }) => [projectRootPath, projectId]));
-    const targets = values.reset === undefined ? icons : [{ root: values.reset, png: null }];
     for (const { root, png } of targets) {
       const projectId = idByRoot.get(root);
       if (projectId === undefined) {
@@ -75,6 +75,10 @@ if (values.out === undefined) {
   } finally {
     await client.close();
   }
+}
+
+if (values.out === undefined) {
+  await setProjectIcons(values.reset === undefined ? icons : [{ root: values.reset, png: null }]);
 } else {
   mkdirSync(values.out, { recursive: true });
   for (const { root, png } of icons) writeFileSync(join(values.out, `${basename(root)}.png`), png);

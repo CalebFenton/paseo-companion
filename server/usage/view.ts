@@ -1,6 +1,6 @@
 import { countdown, DAY_MS, percent, usd } from "../../shared/format";
 import { worstTone } from "../../shared/tone";
-import { type AccountView, type AgentRef, type Summary, type UsageView, windowState } from "../../shared/usage";
+import { type AccountView, type AgentRef, type Avatar, type Summary, type UsageView, windowState } from "../../shared/usage";
 import { type Account, type Balance, type ProfileUsage, readAccounts, type Window } from "./accounts";
 import { bindAgents, type DaemonEnv, type PinLookup } from "./agents";
 import { runsOutAt } from "./pace";
@@ -162,6 +162,49 @@ function mergeAccounts(omp: readonly Account[], paseo: readonly Account[]): Acco
   return merged;
 }
 
+/** One account as the client shows it: its limits worded and judged as of `now`. */
+function accountView(account: Account, avatar: Avatar, now: number): AccountView {
+  const { id, provider, vendor, label, organization, plan, profiles, fetchedAt, problem } = account;
+  const weekly = weeklyWindows(account);
+  const stopping = blockingWindows(account, null);
+  const fullest = problem === null ? fullestWeekly(account) : undefined;
+  const { tone, accent } = summarize(account, null, now);
+  return {
+    id,
+    provider,
+    vendor,
+    avatar,
+    label,
+    organization,
+    plan,
+    profiles,
+    fetchedAt,
+    problem,
+    title: `${vendor} · ${label}`,
+    heading: organization ? `${vendor} · ${organization}` : vendor,
+    windows: account.windows.map((window) => ({
+      id: window.id,
+      label: window.label,
+      shortLabel: window.shortLabel,
+      usedPct: window.usedPct,
+      tone: window.tone,
+      resetsAt: window.resetsAt,
+      durationMs: window.durationMs,
+      runsOutAt: window.runsOutAt,
+      outlook: outlookOf(window, now),
+      weekly: weekly.includes(window),
+      stopsNow: stopping.includes(window),
+    })),
+    balances: account.balances.map((balance) => ({ ...balance, text: balanceText(balance) })),
+    resets: resetGroups(account, now),
+    redeem: redeemable(account, now),
+    tone,
+    accent,
+    fullestWeekly: fullest?.id ?? null,
+    usedPct: problem === null ? (fullest?.usedPct ?? account.balances[0]?.usedPct ?? null) : null,
+  };
+}
+
 /** Paseo's built-in omp source: it reads the logins this plugin reads from omp, without their profiles or banked resets. */
 const PASEO_OMP_SOURCE = "omp";
 
@@ -181,47 +224,7 @@ export function buildUsageView(input: UsageInput): UsageView {
     }))
     .toSorted(byUseOrder(now));
   const avatarOf = avatars(accounts.map(({ id }) => id));
-  const views = accounts.map((account): AccountView => {
-    const { id, provider, vendor, label, organization, plan, profiles, fetchedAt, problem } = account;
-    const weekly = weeklyWindows(account);
-    const stopping = blockingWindows(account, null);
-    const fullest = problem === null ? fullestWeekly(account) : undefined;
-    const { tone, accent } = summarize(account, null, now);
-    return {
-      id,
-      provider,
-      vendor,
-      avatar: avatarOf.get(id) ?? FALLBACK_AVATAR,
-      label,
-      organization,
-      plan,
-      profiles,
-      fetchedAt,
-      problem,
-      title: `${vendor} · ${label}`,
-      heading: organization ? `${vendor} · ${organization}` : vendor,
-      windows: account.windows.map((window) => ({
-        id: window.id,
-        label: window.label,
-        shortLabel: window.shortLabel,
-        usedPct: window.usedPct,
-        tone: window.tone,
-        resetsAt: window.resetsAt,
-        durationMs: window.durationMs,
-        runsOutAt: window.runsOutAt,
-        outlook: outlookOf(window, now),
-        weekly: weekly.includes(window),
-        stopsNow: stopping.includes(window),
-      })),
-      balances: account.balances.map((balance) => ({ ...balance, text: balanceText(balance) })),
-      resets: resetGroups(account, now),
-      redeem: redeemable(account, now),
-      tone,
-      accent,
-      fullestWeekly: fullest?.id ?? null,
-      usedPct: problem === null ? (fullest?.usedPct ?? account.balances[0]?.usedPct ?? null) : null,
-    };
-  });
+  const views = accounts.map((account) => accountView(account, avatarOf.get(account.id) ?? FALLBACK_AVATAR, now));
   const bound = bindAgents(input, read.logins);
   const pills: UsageView["pills"] = {};
   for (const ref of input.agents) {

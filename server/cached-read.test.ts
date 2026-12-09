@@ -5,19 +5,21 @@ describe("createCachedRead", () => {
   it("keeps the last good value when a read fails, so accounts survive a timeout", async () => {
     let clock = 0;
     const cache = createCachedRead<{ run: number }>({ now: () => clock });
-    await cache.get(60_000, () => Promise.resolve({ run: 1 }));
+    await cache.get(60_000, async () => ({ run: 1 }));
     clock = 90_000;
-    const result = await cache.get(60_000, () => Promise.reject(new Error("omp usage timed out after 20s")));
-    expect(result).toEqual({ value: { run: 1 }, error: "omp usage timed out after 20s", at: 90_000 });
+    const result = await cache.get(60_000, async () => {
+      throw new Error("omp usage timed out after 20s");
+    });
+    expect(result).toStrictEqual({ value: { run: 1 }, error: "omp usage timed out after 20s", at: 90_000 });
   });
 
   it("waits as long after a failure as after a success, unless a caller asks for fresher", async () => {
     let clock = 0;
     let runs = 0;
     const cache = createCachedRead<never>({ now: () => clock });
-    const read = () => {
+    const read = async () => {
       runs++;
-      return Promise.reject(new Error("omp: not signed in"));
+      throw new Error("omp: not signed in");
     };
     await cache.get(120_000, read);
     clock = 60_000;
@@ -34,7 +36,7 @@ describe("createCachedRead", () => {
     let runs = 0;
     const { promise, resolve } = Promise.withResolvers<number>();
     const cache = createCachedRead<number>();
-    const read = () => {
+    const read = async () => {
       runs++;
       return promise;
     };
@@ -49,7 +51,7 @@ describe("createCachedRead", () => {
   it("reads again after invalidate, however fresh the last value", async () => {
     let runs = 0;
     const cache = createCachedRead<number>();
-    const read = () => Promise.resolve(++runs);
+    const read = async () => ++runs;
     await cache.get(Number.POSITIVE_INFINITY, read);
     cache.invalidate();
     expect((await cache.get(Number.POSITIVE_INFINITY, read)).value).toBe(2);

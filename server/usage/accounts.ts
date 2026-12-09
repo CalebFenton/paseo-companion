@@ -207,44 +207,49 @@ function windowLabel(id: string, durationMs: number | undefined): string {
   return durationMs % HOUR_MS === 0 ? `${durationMs / HOUR_MS}h` : id;
 }
 
+function readBalance({ id, label, window, amount, status }: Limit, unit: BalanceUnit): Balance {
+  const { used, limit, remaining } = amount;
+  const usedPct = usedPctOf(used, limit);
+  return {
+    id,
+    label,
+    usedPct,
+    tone: toneOf(balanceTone(usedPct, remaining), status),
+    resetsAt: window?.resetsAt ?? null,
+    unit,
+    used: used ?? null,
+    limit: limit ?? null,
+    remaining: remaining ?? null,
+  };
+}
+
+function readWindow({ id, label, scope, window, status }: Limit, fraction: number, modelPools: boolean): Window {
+  const usedPct = fraction * 100;
+  const modelFamily = modelPools ? (scope.tier ?? null) : null;
+  return {
+    id,
+    label,
+    shortLabel: modelFamily ?? (window ? windowLabel(window.id, window.durationMs) : id.slice(id.indexOf(":") + 1)),
+    usedPct,
+    tone: toneOf(toneFromUsedPct(usedPct), status),
+    resetsAt: window?.resetsAt ?? null,
+    durationMs: window?.durationMs ?? null,
+    runsOutAt: null,
+    modelFamily,
+  };
+}
+
 function readLimits(limits: readonly Limit[], modelPools: boolean): Pick<Account, "windows" | "balances"> {
   const windows: Window[] = [];
   const balances: Balance[] = [];
-  for (const { id, label, scope, window, amount, status } of limits) {
+  for (const limit of limits) {
     // A cap of zero grants nothing to use, such as Codex's spend cap without purchased credits, which omp reports as 100% used.
-    if (amount.limit === 0) continue;
-    const fraction = resolveUsedFraction(amount);
-    const unit = balanceUnitSchema.safeParse(amount.unit).data;
+    if (limit.amount.limit === 0) continue;
+    const fraction = resolveUsedFraction(limit.amount);
+    const unit = balanceUnitSchema.safeParse(limit.amount.unit).data;
     // Money and counts are balances unless omp meters them over a window.
-    if (unit && !(window && fraction !== null)) {
-      const { used, limit, remaining } = amount;
-      const usedPct = usedPctOf(used, limit);
-      balances.push({
-        id,
-        label,
-        usedPct,
-        tone: toneOf(balanceTone(usedPct, remaining), status),
-        resetsAt: window?.resetsAt ?? null,
-        unit,
-        used: used ?? null,
-        limit: limit ?? null,
-        remaining: remaining ?? null,
-      });
-    } else if (fraction !== null) {
-      const usedPct = fraction * 100;
-      const modelFamily = modelPools ? (scope.tier ?? null) : null;
-      windows.push({
-        id,
-        label,
-        shortLabel: modelFamily ?? (window ? windowLabel(window.id, window.durationMs) : id.slice(id.indexOf(":") + 1)),
-        usedPct,
-        tone: toneOf(toneFromUsedPct(usedPct), status),
-        resetsAt: window?.resetsAt ?? null,
-        durationMs: window?.durationMs ?? null,
-        runsOutAt: null,
-        modelFamily,
-      });
-    }
+    if (unit && !(limit.window && fraction !== null)) balances.push(readBalance(limit, unit));
+    else if (fraction !== null) windows.push(readWindow(limit, fraction, modelPools));
   }
   return { windows, balances };
 }

@@ -16,7 +16,7 @@ export function createPullRequestsStore(client: PluginClientContext): PullReques
   });
   return {
     ...live.store,
-    refresh: () => live.refreshWith(() => client.rpc(pullRequestsRpc, { refresh: true })),
+    refresh: () => live.refreshWith(async () => client.rpc(pullRequestsRpc, { refresh: true })),
     checkOut: async (target) => {
       const { workspaceId } = await client.rpc(checkOutRpc, target);
       return workspaceId;

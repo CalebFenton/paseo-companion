@@ -16,9 +16,8 @@ function makeHandle(sub: MockSub): PluginSubscriptionHandle {
   };
   return Object.assign(close, {
     ready: ready.promise,
-    release: () => {
+    release: async () => {
       close();
-      return Promise.resolve();
     },
   });
 }
@@ -41,7 +40,7 @@ describe("createLiveStore", () => {
       },
     });
     expect(subs).toHaveLength(1);
-    expect(subs[0]?.input).toEqual({ key: "a" });
+    expect(subs[0]?.input).toStrictEqual({ key: "a" });
 
     // Unrelated state change does not reopen the subscription.
     live.update({ unrelated: 1 });
@@ -51,7 +50,7 @@ describe("createLiveStore", () => {
     live.update({ key: "b" });
     expect(subs[0]?.closed).toBe(true);
     expect(subs).toHaveLength(2);
-    expect(subs[1]?.input).toEqual({ key: "b" });
+    expect(subs[1]?.input).toStrictEqual({ key: "b" });
 
     // Closing schedules a reconnect; disposing cancels that timer so no reconnect fires.
     subs[1]?.options?.onClosed?.({ error: new Error("daemon reloaded") });
@@ -69,7 +68,7 @@ describe("createLiveStore", () => {
       input: () => ({ id: 1 }),
       subscribe: (input, _onEvent, options) => makeHandle({ input, options, closed: false }),
     });
-    const read = () => {
+    const read = async () => {
       reads += 1;
       return pending.promise;
     };
@@ -79,9 +78,9 @@ describe("createLiveStore", () => {
     expect(live.store.getState().refreshing).toBe(true);
 
     pending.reject(new Error("read failed"));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(live.store.getState().refreshing).toBe(false);
+    await vi.waitFor(() => {
+      expect(live.store.getState().refreshing).toBe(false);
+    });
     expect(live.store.getState().error).toBe("read failed");
     live.store.dispose();
   });
@@ -98,17 +97,17 @@ describe("createSystemStore", () => {
     });
     const closeSmall = store.watch(60);
     const closeWide = store.watch(120);
-    expect(inputs.at(-1)).toEqual({ history: { range: "1h", bars: 120 } });
+    expect(inputs.at(-1)).toStrictEqual({ history: { range: "1h", bars: 120 } });
 
     closeSmall();
     closeSmall();
     // Double-closing the 60-bar watch must not splice out the remaining 120-bar watch.
-    expect(store.getState().screens).toEqual([120]);
-    expect(inputs.at(-1)).toEqual({ history: { range: "1h", bars: 120 } });
+    expect(store.getState().screens).toStrictEqual([120]);
+    expect(inputs.at(-1)).toStrictEqual({ history: { range: "1h", bars: 120 } });
 
     closeWide();
-    expect(store.getState().screens).toEqual([]);
-    expect(inputs.at(-1)).toEqual({ history: null });
+    expect(store.getState().screens).toStrictEqual([]);
+    expect(inputs.at(-1)).toStrictEqual({ history: null });
     store.dispose();
   });
 });

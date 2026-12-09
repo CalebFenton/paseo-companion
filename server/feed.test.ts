@@ -15,25 +15,24 @@ describe("createFeed", () => {
     const push = vi
       .fn<(event: { value: number }) => Promise<void>>()
       .mockRejectedValueOnce(new Error("transient send error"))
-      .mockImplementation((event) => {
+      .mockImplementation(async (event) => {
         pushed.push(event.value);
-        return Promise.resolve();
       });
     const controller = new AbortController();
     const feed = createFeed<undefined, { value: number }, TestContext<{ value: number }>>("test.feed", () => ({ value: 1 }));
     feed.handle(undefined, { signal: controller.signal, push });
     await sleep(0);
-    expect(pushed).toEqual([]);
+    expect(pushed).toStrictEqual([]);
 
     // Next publish retries the same payload because the failed push did not advance `sent`.
     feed.publish();
     await sleep(0);
-    expect(pushed).toEqual([1]);
+    expect(pushed).toStrictEqual([1]);
 
     // A further publish with no change is deduplicated.
     feed.publish();
     await sleep(0);
-    expect(pushed).toEqual([1]);
+    expect(pushed).toStrictEqual([1]);
     controller.abort();
   });
 
@@ -42,7 +41,7 @@ describe("createFeed", () => {
     const feed = createFeed<undefined, number, TestContext<number>>("test.feed", compute);
     const controller = new AbortController();
     controller.abort();
-    feed.handle(undefined, { signal: controller.signal, push: () => Promise.resolve() });
+    feed.handle(undefined, { signal: controller.signal, push: async () => {} });
     feed.publish();
     await sleep(0);
     expect(compute).not.toHaveBeenCalled();
@@ -58,14 +57,13 @@ describe("createFeed", () => {
         await gate.promise;
         return version;
       })
-      .mockImplementation(() => Promise.resolve(version));
+      .mockImplementation(async () => version);
     const controller = new AbortController();
     const feed = createFeed<undefined, number, TestContext<number>>("test.feed", compute);
     feed.handle(undefined, {
       signal: controller.signal,
-      push: (event) => {
+      push: async (event) => {
         pushed.push(event);
-        return Promise.resolve();
       },
     });
     version = 2;
@@ -79,7 +77,7 @@ describe("createFeed", () => {
     await sleep(0);
     // Initial run + one coalesced trailing run (never one per intermediate publish).
     expect(compute).toHaveBeenCalledTimes(2);
-    expect(pushed).toEqual([4]);
+    expect(pushed).toStrictEqual([4]);
     controller.abort();
   });
 });

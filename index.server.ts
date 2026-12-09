@@ -18,10 +18,10 @@ export default function contribute(server: PluginServerContext) {
   server.handle(usageFeed, usageUpdates.handle);
   server.handle(usageRpc, usage.view);
   // A turn is what spends quota.
-  server.addHook("agent.turn.after", ({ agent }, { paseo }) => usage.afterTurn(agent.provider, paseo));
+  server.addHook("agent.turn.after", async ({ agent }, { paseo }) => usage.afterTurn(agent.provider, paseo));
 
   const pullRequests = createPullRequestsHandler(() => pullRequestUpdates.publish());
-  const pullRequestUpdates = createFeed("pull-requests.feed", (_input, context) => pullRequests.view({}, context));
+  const pullRequestUpdates = createFeed("pull-requests.feed", async (_input, context) => pullRequests.view({}, context));
   server.handle(pullRequestsFeed, pullRequestUpdates.handle);
   server.handle(pullRequestsRpc, pullRequests.view);
   server.handle(checkOutRpc, pullRequests.checkOut);

@@ -1,0 +1,5 @@
+# The Node that people, hooks (`node scripts/run-hook.ts`), and CI run; prek installs every other
+# hook's tool itself, at the version its `rev` pins. Plain Node runs the scripts' TypeScript
+# directly, so keep it a release with type stripping (22.18 or later).
+[tools]
+node = "24.22.3"

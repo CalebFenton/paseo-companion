@@ -35,9 +35,9 @@ it("takes a reset at or before the read for no reset time, so an unused pool is 
     ],
   };
   const accounts = readPaseoAccounts(listed, () => false, Date.parse(readAt));
-  expect(accounts.flatMap((account) => account.windows.map((window) => window.resetsAt))).toEqual([
+  expect(accounts.flatMap((account) => account.windows.map((window) => window.resetsAt))).toStrictEqual([
     null,
     Date.parse("2026-12-03T09:16:30Z"),
   ]);
-  expect(accounts.map((account) => accountOutlook(account, Date.parse(readAt)))).toEqual(["onTrack"]);
+  expect(accounts.map((account) => accountOutlook(account, Date.parse(readAt)))).toStrictEqual(["onTrack"]);
 });

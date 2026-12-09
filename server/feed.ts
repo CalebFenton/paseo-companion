@@ -26,23 +26,28 @@ export function createFeed<Input, Event, Context extends FeedContext<Event> = Pl
   // Helper prevents control-flow narrowing of `signal.aborted` across `await`, since abort fires asynchronously.
   const isAborted = (subscriber: Subscriber<Input, Event, Context>) => subscriber.context.signal.aborted;
 
+  /** Computes and pushes one event; false when the subscriber went away while it computed. */
+  const deliver = async (subscriber: Subscriber<Input, Event, Context>): Promise<boolean> => {
+    try {
+      const event = await compute(subscriber.input, subscriber.context);
+      if (isAborted(subscriber)) return false;
+      const json = JSON.stringify(event);
+      if (json === subscriber.sent) return true;
+      await subscriber.context.push(event);
+      subscriber.sent = json;
+    } catch (error) {
+      console.error(`${name}: computing an event failed`, error);
+    }
+    return true;
+  };
+
   const pump = async (subscriber: Subscriber<Input, Event, Context>): Promise<void> => {
     subscriber.running = true;
     try {
       while (subscriber.dirty && !isAborted(subscriber)) {
         subscriber.dirty = false;
-        try {
-          // oxlint-disable-next-line eslint/no-await-in-loop -- serializes delivery per subscriber so a slow compute cannot land after a newer one
-          const event = await compute(subscriber.input, subscriber.context);
-          if (isAborted(subscriber)) return;
-          const json = JSON.stringify(event);
-          if (json === subscriber.sent) continue;
-          // oxlint-disable-next-line eslint/no-await-in-loop -- push completes before marking sent or starting the next coalesced run
-          await subscriber.context.push(event);
-          subscriber.sent = json;
-        } catch (error) {
-          console.error(`${name}: computing an event failed`, error);
-        }
+        // oxlint-disable-next-line eslint/no-await-in-loop -- serializes delivery per subscriber, so a slow compute cannot land after a newer one
+        if (!(await deliver(subscriber))) return;
       }
     } finally {
       subscriber.running = false;

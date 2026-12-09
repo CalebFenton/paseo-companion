@@ -89,6 +89,6 @@ it("keeps each login's glyph whatever order the logins arrive in, and gives 16 l
   const ids = Array.from({ length: 16 }, (_, index) => `login-${index}`);
   const forward = avatars(ids);
   const backward = avatars(ids.toReversed());
-  expect(ids.map((id) => backward.get(id))).toEqual(ids.map((id) => forward.get(id)));
+  expect(ids.map((id) => backward.get(id))).toStrictEqual(ids.map((id) => forward.get(id)));
   expect(new Set(ids.map((id) => forward.get(id)?.symbol)).size).toBe(16);
 });

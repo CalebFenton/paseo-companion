@@ -25,13 +25,13 @@ describe("omp stores on disk", () => {
       ".omp/profiles/Bad Name/agent/agent.db",
       ".omp/profiles/default/agent/agent.db",
     ]);
-    expect(listProfiles({ home: dir, env: {}, platform: "linux" })).toEqual(["default", "alpha", "work"]);
+    expect(listProfiles({ home: dir, env: {}, platform: "linux" })).toStrictEqual(["default", "alpha", "work"]);
   });
 
   it("omits a default profile that never stored anything, and finds stores under an existing XDG root", () => {
     makeDir([".omp/profiles/work/agent/agent.db", "xdg/omp/profiles/home/agent.db"]);
     const xdg = { home: dir, env: { XDG_DATA_HOME: join(dir, "xdg") }, platform: "linux" as const };
-    expect(listProfiles(xdg)).toEqual(["home", "work"]);
+    expect(listProfiles(xdg)).toStrictEqual(["home", "work"]);
     expect(agentDbPath("home", xdg)).toBe(join(dir, "xdg/omp/profiles/home/agent.db"));
     expect(agentDbPath("work", xdg)).toBe(join(dir, ".omp/profiles/work/agent/agent.db"));
   });

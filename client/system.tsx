@@ -13,6 +13,7 @@ import {
   RANGES,
   type Range,
   SAMPLE_MS,
+  type SystemView,
 } from "../shared/system";
 import { readFailure, useLiveState } from "./live-store";
 import type { SystemStore } from "./system-store";
@@ -127,6 +128,98 @@ function ProcessRow({ row, theme }: { row: ProcessView; theme: PluginTheme }) {
   );
 }
 
+/** The range buttons: one per range, the picked one highlighted. */
+function RangePicker({ store, picked, theme, compact }: { store: SystemStore; picked: Range; theme: PluginTheme; compact: boolean }) {
+  const s = styles(theme);
+  return (
+    <View style={{ flexDirection: "row", gap: 4 }}>
+      {RANGES.map((range) => {
+        const selected = range === picked;
+        return (
+          <Pressable
+            key={range}
+            accessibilityRole="button"
+            accessibilityLabel={`Show the last ${range}`}
+            accessibilityState={{ selected }}
+            onPress={() => store.setRange(range)}
+            style={{
+              paddingHorizontal: compact ? 10 : 8,
+              paddingVertical: 3,
+              // A finger needs a bigger target than a pointer.
+              minHeight: compact ? 32 : undefined,
+              justifyContent: "center",
+              borderRadius: 6,
+              backgroundColor: selected ? theme.colors.surface2 : "transparent",
+            }}
+          >
+            <Text style={selected ? { ...s.muted, color: theme.colors.foreground } : s.muted}>{range}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function ProcessesSection({ processes, theme }: { processes: NonNullable<SystemView["processes"]>; theme: PluginTheme }) {
+  const s = styles(theme);
+  return (
+    <View style={{ gap: 8 }}>
+      <SectionHeading theme={theme} icon="ListOrdered">{`Top processes · ${processes.detail}`}</SectionHeading>
+      {processes.rows.length > 0 ? (
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <Text style={{ ...s.caption, width: CPU_COLUMN, textAlign: "right" }}>CPU</Text>
+          <Text style={{ ...s.caption, width: MEMORY_COLUMN, textAlign: "right" }}>Memory</Text>
+          <Text style={{ ...s.caption, flex: 1 }}>Command</Text>
+        </View>
+      ) : null}
+      {processes.rows.map((row) => (
+        <ProcessRow key={row.pid} row={row} theme={theme} />
+      ))}
+    </View>
+  );
+}
+
+function FilesystemsSection({ filesystems, theme, compact }: { filesystems: FilesystemView[]; theme: PluginTheme; compact: boolean }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <SectionHeading theme={theme} icon="HardDrive">
+        Filesystems
+      </SectionHeading>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>
+        {filesystems.map((filesystem) => (
+          <FilesystemRow key={filesystem.path} filesystem={filesystem} theme={theme} compact={compact} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The view's charts, cores, top processes, and filesystems, each section only where the view has it. */
+function SystemSections({ view, range, theme, compact }: { view: SystemView; range: Range; theme: PluginTheme; compact: boolean }) {
+  return (
+    <>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+        {view.charts.map((chart) => (
+          <ChartCard key={chart.id} chart={chart} range={range} theme={theme} compact={compact} />
+        ))}
+      </View>
+      {view.cores ? (
+        <View style={{ gap: 6 }}>
+          <SectionHeading theme={theme} icon="Grid3x3">{`${view.cores.title} · ${view.cores.detail}`}</SectionHeading>
+          <BarStrip bars={view.cores} theme={theme} height={32} gap={1} />
+        </View>
+      ) : null}
+      {view.processes ? <ProcessesSection processes={view.processes} theme={theme} /> : null}
+      {view.filesystems.length > 0 ? <FilesystemsSection filesystems={view.filesystems} theme={theme} compact={compact} /> : null}
+    </>
+  );
+}
+
+/** "Last sample 2 min ago" once samples stop coming; null while they come. */
+function staleness(sampledAt: number | null, now: number): string | null {
+  return sampledAt !== null && now - sampledAt > STALE_MS ? `Last sample ${ago(now - sampledAt)}` : null;
+}
+
 /** This host's charts over the picked range; Paseo's host picker in the screen header switches hosts. */
 export function createSystemPage(store: SystemStore) {
   return function SystemPage({ theme, layout }: PluginSurfaceProps) {
@@ -137,79 +230,18 @@ export function createSystemPage(store: SystemStore) {
     const sampledAt = view?.sampledAt ?? null;
     // Samples render every few seconds; the clock renders when they stop.
     const now = useNow(SAMPLE_MS);
-    const problem = readFailure(state) ?? (sampledAt !== null && now - sampledAt > STALE_MS ? `Last sample ${ago(now - sampledAt)}` : null);
+    const problem = readFailure(state) ?? staleness(sampledAt, now);
     return (
       <Page theme={theme} layout={layout} maxWidth={1100}>
         <View style={s.row}>
           <Text style={s.muted} numberOfLines={1}>
             {view ? `${view.host} · every ${SAMPLE_MS / 1000} s` : ""}
           </Text>
-          <View style={{ flexDirection: "row", gap: 4 }}>
-            {RANGES.map((range) => {
-              const selected = range === state.range;
-              return (
-                <Pressable
-                  key={range}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Show the last ${range}`}
-                  accessibilityState={{ selected }}
-                  onPress={() => store.setRange(range)}
-                  style={{
-                    paddingHorizontal: layout.compact ? 10 : 8,
-                    paddingVertical: 3,
-                    // A finger needs a bigger target than a pointer.
-                    minHeight: layout.compact ? 32 : undefined,
-                    justifyContent: "center",
-                    borderRadius: 6,
-                    backgroundColor: selected ? theme.colors.surface2 : "transparent",
-                  }}
-                >
-                  <Text style={selected ? { ...s.muted, color: theme.colors.foreground } : s.muted}>{range}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <RangePicker store={store} picked={state.range} theme={theme} compact={layout.compact} />
         </View>
         {problem ? <Text style={s.problem}>{problem}</Text> : null}
         {view && sampledAt === null ? <Text style={s.muted}>Taking the first sample…</Text> : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-          {(view?.charts ?? []).map((chart) => (
-            <ChartCard key={chart.id} chart={chart} range={state.range} theme={theme} compact={layout.compact} />
-          ))}
-        </View>
-        {view?.cores ? (
-          <View style={{ gap: 6 }}>
-            <SectionHeading theme={theme} icon="Grid3x3">{`${view.cores.title} · ${view.cores.detail}`}</SectionHeading>
-            <BarStrip bars={view.cores} theme={theme} height={32} gap={1} />
-          </View>
-        ) : null}
-        {view?.processes ? (
-          <View style={{ gap: 8 }}>
-            <SectionHeading theme={theme} icon="ListOrdered">{`Top processes · ${view.processes.detail}`}</SectionHeading>
-            {view.processes.rows.length > 0 ? (
-              <View style={{ flexDirection: "row", gap: 12 }}>
-                <Text style={{ ...s.caption, width: CPU_COLUMN, textAlign: "right" }}>CPU</Text>
-                <Text style={{ ...s.caption, width: MEMORY_COLUMN, textAlign: "right" }}>Memory</Text>
-                <Text style={{ ...s.caption, flex: 1 }}>Command</Text>
-              </View>
-            ) : null}
-            {view.processes.rows.map((row) => (
-              <ProcessRow key={row.pid} row={row} theme={theme} />
-            ))}
-          </View>
-        ) : null}
-        {view !== null && view.filesystems.length > 0 ? (
-          <View style={{ gap: 8 }}>
-            <SectionHeading theme={theme} icon="HardDrive">
-              Filesystems
-            </SectionHeading>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>
-              {view.filesystems.map((filesystem) => (
-                <FilesystemRow key={filesystem.path} filesystem={filesystem} theme={theme} compact={layout.compact} />
-              ))}
-            </View>
-          </View>
-        ) : null}
+        {view ? <SystemSections view={view} range={state.range} theme={theme} compact={layout.compact} /> : null}
       </Page>
     );
   };

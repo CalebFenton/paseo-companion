@@ -78,7 +78,7 @@ export function githubProjects(list: unknown): { projects: Map<string, string>; 
   const projects = new Map<string, string>();
   const repositoryByRoot = new Map<string, string>();
   for (const project of projectListSchema.parse(list).projects) {
-    const repository = project.projectKey.match(GITHUB_PROJECT_KEY)?.[1]?.toLowerCase();
+    const repository = GITHUB_PROJECT_KEY.exec(project.projectKey)?.[1]?.toLowerCase();
     if (!repository) continue;
     if (!projects.has(repository)) projects.set(repository, project.projectRootPath);
     repositoryByRoot.set(project.projectRootPath, repository);

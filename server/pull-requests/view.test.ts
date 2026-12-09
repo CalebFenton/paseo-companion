@@ -60,10 +60,10 @@ describe("buildPullRequestsView", () => {
     // The fixture answers exactly what the plan asks: the searches and the workspace batches, then
     // the batches of pull requests the searches found, and checkouts of these workspaces.
     const { searches, workspaces } = pullRequestQueries(plan.refs, true);
-    expect([...searches, ...workspaces, ...foundQueries(input.answers, plan.refs, true)].map(({ id }) => id)).toEqual(
+    expect([...searches, ...workspaces, ...foundQueries(input.answers, plan.refs, true)].map(({ id }) => id)).toStrictEqual(
       Object.keys(input.answers),
     );
-    expect(plan.unmatched.map(({ id }) => id)).toEqual(expect.arrayContaining(Object.keys(input.checkouts)));
+    expect(plan.unmatched.map(({ id }) => id)).toStrictEqual(expect.arrayContaining(Object.keys(input.checkouts)));
     await expect(
       `${JSON.stringify(buildPullRequestsView({ plan, checkouts: input.checkouts, answers: input.answers, now: input.now }), null, 2)}\n`,
     ).toMatchFileSnapshot("../../fixtures/pull-requests.view.json");
@@ -77,7 +77,7 @@ describe("buildPullRequestsView", () => {
         now: input.now,
         answers: { reviewRequests: { error: "gh is not on the daemon's PATH" }, "workspaces-0": { error: "gh: HTTP 502" } },
       }),
-    ).toEqual({ failure: "Review requests: gh is not on the daemon's PATH; Workspace pull requests: gh: HTTP 502" });
+    ).toStrictEqual({ failure: "Review requests: gh is not on the daemon's PATH; Workspace pull requests: gh: HTTP 502" });
   });
 });
 
@@ -131,7 +131,7 @@ describe("attention", () => {
       },
     });
 
-    expect(view.sections.map(({ id, rows }) => [id, rows.map(({ subtitle, approval }) => [subtitle, approval])])).toEqual([
+    expect(view.sections.map(({ id, rows }) => [id, rows.map(({ subtitle, approval }) => [subtitle, approval])])).toStrictEqual([
       ["merge", [["approved · lands ↓#1 · #2", "ready"]]],
       ["approved", [["waiting on required checks or reviews · #3", "approved"]]],
       ["waiting", [["approved · #1", "approved"]]],
@@ -154,11 +154,11 @@ describe("attention", () => {
       },
     });
 
-    expect(view.sections.map(({ id, rows }) => [id, rows.map(({ subtitle }) => subtitle)])).toEqual([
+    expect(view.sections.map(({ id, rows }) => [id, rows.map(({ subtitle }) => subtitle)])).toStrictEqual([
       ["review", ["waiting 10d · by carol · app#11"]],
       ["optional", ["waiting 19d · by dave · app#14"]],
     ]);
-    expect(view.sections.map(({ folded }) => folded)).toEqual([
+    expect(view.sections.map(({ folded }) => folded)).toStrictEqual([
       {
         title: "2 bot updates",
         rows: [
@@ -212,7 +212,7 @@ describe("attention", () => {
       },
     });
     const [assessed] = assess("me", [{ workspace: { id: "w1", name: "pr-10" }, pr }], [], []);
-    expect(assessed?.attention).toEqual({ kind: "respond", openThreads: 1, newReviews: 1, newComments: 1 });
+    expect(assessed?.attention).toStrictEqual({ kind: "respond", openThreads: 1, newReviews: 1, newComments: 1 });
   });
 
   it("distinguishes review, quiet reviewed, and rereview triggers for someone else's PR", () => {
@@ -246,7 +246,7 @@ describe("attention", () => {
         { workspace: null, pr: changed },
       ],
     );
-    expect(assessed.map(({ pr, attention }) => [pr.number, attention])).toEqual([
+    expect(assessed.map(({ pr, attention }) => [pr.number, attention])).toStrictEqual([
       [21, null],
       [20, { kind: "review" }],
       [22, { kind: "rereview", newCommits: true, authorReplies: 1, requested: true }],
@@ -266,7 +266,7 @@ describe("attention", () => {
       [{ workspace: null, pr: draftUntracked }],
       [],
     );
-    expect(assessed.map(({ pr, attention }) => [pr.number, attention])).toEqual([
+    expect(assessed.map(({ pr, attention }) => [pr.number, attention])).toStrictEqual([
       [30, { kind: "stuck", untracked: false, unasked: true, draft: false }],
       [32, null],
       [31, { kind: "stuck", untracked: true, unasked: false, draft: true }],
@@ -285,6 +285,6 @@ describe("attention", () => {
       [],
       [],
     );
-    expect(assessed.map(({ pr }) => pr.number)).toEqual([40, 41]);
+    expect(assessed.map(({ pr }) => pr.number)).toStrictEqual([40, 41]);
   });
 });

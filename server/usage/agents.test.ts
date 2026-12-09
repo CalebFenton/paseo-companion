@@ -43,7 +43,7 @@ describe("bindAgents", () => {
       },
       logins,
     );
-    expect(bound).toEqual({ "ag-sole": "acc-codex", "ag-multi": "acc-b" });
+    expect(bound).toStrictEqual({ "ag-sole": "acc-codex", "ag-multi": "acc-b" });
     expect(pinnedIdentity).toHaveBeenCalledTimes(1);
     expect(pinnedIdentity).toHaveBeenCalledWith("work", "anthropic", "s-multi");
   });

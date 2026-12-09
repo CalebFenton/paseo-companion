@@ -27,13 +27,13 @@ Paseo gives the client its own `react` and `react-native` at run time, so their 
 
 ## Checks
 
-- Set up a clone: `npm install` (installs dependencies and both `pre-commit` and `pre-push` hooks via `prek`).
+- Set up a clone: `mise install && npm install` (installs the pinned Node, then dependencies and both `pre-commit` and `pre-push` hooks via `prek`).
 - Run one check by hand: `npx prek run <id> --files <paths>` (or `npm run <script>`: `format`, `lint`, `typecheck`, `knip`, `dupes`, `test`, `lint:md`).
 - Run all checks across both stages: `npm run check`.
 
 Hooks live in `.pre-commit-config.yaml` and run in CI (`.github/workflows/ci.yml`):
 
-- **pre-commit**: fixers first (`oxfmt`, trailing whitespace, final newline, line endings), then in parallel: built-in syntax and hygiene checks, `betterleaks` (staged), `typos`, `private-text`, lockfile agreement, `oxlint` (type-aware), `tsc -b`, `vitest`, and `rumdl`.
+- **pre-commit**: fixers first (`oxfmt`, `taplo`, trailing whitespace, final newline, line endings), then in parallel: built-in syntax and hygiene checks, `betterleaks` (staged), `typos`, `actionlint` and `zizmor` on the CI workflow, `private-text`, lockfile agreement, `oxlint` (type-aware), `tsc -b`, `vitest`, and `rumdl`.
 - **pre-push**: `betterleaks` (full history), `knip`, and `jscpd`.
 
 A view test compares its view with `fixtures/<feature>.view.json`. When a change is meant to alter a view, run `npx vitest run -u` and read the fixture diff: every changed value must be one the change intended.

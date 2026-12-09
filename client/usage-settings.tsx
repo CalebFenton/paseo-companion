@@ -1,5 +1,4 @@
-import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { useSettings } from "@getpaseo/plugin/client";
+import { type PluginSurfaceProps, useSettings } from "@getpaseo/plugin/client";
 import { SettingsAction, SettingsCard, SettingsSection, SettingsSelect } from "@getpaseo/plugin/client/ui";
 import { Text } from "react-native";
 import { clockTime, countdown, DAY_MS, HOUR_MS, MINUTE_MS } from "../shared/format";

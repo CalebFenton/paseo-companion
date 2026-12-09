@@ -13,10 +13,10 @@ describe("createHistory", () => {
     expect(history.add(base + 3_000, { cpu: 20.16, disk: null })).toBeNull();
     const closed = history.add(base + MINUTE_MS + 1_000, { cpu: 50, disk: null });
 
-    expect(closed).toEqual({ at: base, values: { cpu: [15.2, 20.2], disk: null } });
+    expect(closed).toStrictEqual({ at: base, values: { cpu: [15.2, 20.2], disk: null } });
     // Stale 8-day-old minute is evicted once a new minute closes; recent 2-day-old minute remains.
     const sevenDay = history.rows(base - 10 * DAY_MS, base + MINUTE_MS + 1_000);
-    expect(sevenDay.map(({ at }) => at)).toEqual([recent.at, base, base + MINUTE_MS]);
+    expect(sevenDay.map(({ at }) => at)).toStrictEqual([recent.at, base, base + MINUTE_MS]);
   });
 
   it("splices persisted minutes before the first fine sample after a restart", () => {
@@ -32,7 +32,7 @@ describe("createHistory", () => {
     history.add(restart + 4_000, { cpu: 45 });
 
     const rows = history.rows(restart - 10 * MINUTE_MS, restart + 4_000);
-    expect(rows).toEqual([
+    expect(rows).toStrictEqual([
       persisted[0],
       persisted[1],
       { at: restart + 2_000, values: { cpu: [40, 40] } },

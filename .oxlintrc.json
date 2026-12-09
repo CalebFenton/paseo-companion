@@ -41,9 +41,14 @@
     "eslint/no-negated-condition": "off",
     // Off: a count of imports says nothing about a module's design.
     "import/max-dependencies": "off",
-    // Off: React components and `describe` blocks are long by nature; max-lines bounds the file instead.
-    "eslint/max-lines-per-function": "off",
-    "eslint/max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    // Size limits, counting code lines only. Test files are exempt from the function limit: a `describe`
+    // block holds its cases.
+    "eslint/max-lines": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+    "eslint/max-lines-per-function": ["error", { "max": 80, "skipBlankLines": true, "skipComments": true }],
+    "eslint/complexity": ["error", 15],
+    "eslint/max-depth": ["error", 3],
+    "eslint/max-params": ["error", 4],
+    "react/jsx-max-depth": ["error", { "max": 5 }],
     // GitHub's GraphQL `__typename` and zod's `__type` are external names.
     "eslint/no-underscore-dangle": ["error", { "allow": ["__typename", "__type"] }],
     // The plugin has no logger API: Paseo records a plugin's stderr in the daemon log.
@@ -58,13 +63,25 @@
     "typescript/no-import-type-side-effects": "error",
     "typescript/use-unknown-in-catch-callback-variable": "error",
     "import/no-cycle": "error",
-    "eslint/complexity": "error",
     "eslint/no-param-reassign": "error",
     "eslint/no-empty": "error",
     "eslint/prefer-const": "error",
     "eslint/no-var": "error",
     "unicorn/no-nested-ternary": "error",
-    "unicorn/prefer-node-protocol": "error"
+    "unicorn/prefer-node-protocol": "error",
+    // Method syntax is checked bivariantly, so it accepts callbacks of the wrong type; property syntax is not.
+    "typescript/method-signature-style": "error",
+    // A non-async function that returns a promise can still throw synchronously, which callers awaiting it do not catch.
+    "typescript/promise-function-async": "error",
+    // Off: it rejects the `async () => promise()` that promise-function-async asks for; typescript/require-await,
+    // which stays on, allows a promise-returning async function without an await.
+    "eslint/require-await": "off",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/prefer-regexp-exec": "error",
+    "typescript/prefer-optional-chain": "error",
+    "eslint/no-duplicate-imports": "error",
+    // toEqual ignores undefined properties, which exactOptionalPropertyTypes treats as different from missing ones.
+    "vitest/prefer-strict-equal": "error"
   },
   "overrides": [
     {
@@ -81,6 +98,11 @@
       // Vitest resolves extensionless imports in test files.
       "files": ["**/*.test.ts"],
       "rules": { "import/extensions": "off" }
+    },
+    {
+      "files": ["**/*.test.ts", "e2e/**"],
+      // A test's mocks stand in for async interfaces with synchronous bodies.
+      "rules": { "eslint/max-lines-per-function": "off", "typescript/require-await": "off" }
     }
   ]
 }

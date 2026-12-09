@@ -1,5 +1,3 @@
-import type { StatsFs } from "node:fs";
-
 /** Text of the /proc files one read takes; `pressure` is null on kernels without PSI. */
 export interface ProcFiles {
   stat: string;
@@ -69,7 +67,7 @@ function cpuTimes(line: string): CpuTimes {
 }
 
 /** /proc/stat's times for all cores together, then for each. */
-function parseStat(stat: string): { cpu: CpuTimes; cores: CpuTimes[] } {
+export function parseStat(stat: string): { cpu: CpuTimes; cores: CpuTimes[] } {
   const lines = stat.split("\n");
   const cpuLine = lines.find((line) => line.startsWith("cpu "));
   if (!cpuLine) throw new Error("No cpu line in /proc/stat");
@@ -77,7 +75,7 @@ function parseStat(stat: string): { cpu: CpuTimes; cores: CpuTimes[] } {
 }
 
 /** All the time the times cover, busy or idle. */
-function jiffies({ user, system, iowait, steal, idle }: CpuTimes): number {
+export function jiffies({ user, system, iowait, steal, idle }: CpuTimes): number {
   return user + system + iowait + steal + idle;
 }
 
@@ -216,161 +214,5 @@ export function measure(before: Counters, after: Counters): Sample {
             sent: rate(before.interfaces, after.interfaces, "sent", seconds),
           }
         : null,
-  };
-}
-
-/** A mounted filesystem, by the shortest path it is mounted at. */
-export interface Mount {
-  path: string;
-  type: string;
-  /** "/dev/sdb1", "192.0.2.10:/export". */
-  source: string;
-}
-
-/** A mount's statfs at one moment. */
-export interface Filesystem extends Mount {
-  at: number;
-  /** The fields read of the statfs result, so a test can give a plain object. */
-  stats: Pick<StatsFs, "bsize" | "blocks" | "bfree" | "bavail" | "files" | "ffree">;
-}
-
-/**
- * Kernel and memory filesystems; container layers; read-only images, always full; and autofs,
- * which statfs would make mount.
- */
-const SKIPPED_TYPES: Record<string, true> = {
-  autofs: true,
-  binfmt_misc: true,
-  bpf: true,
-  cgroup: true,
-  cgroup2: true,
-  configfs: true,
-  debugfs: true,
-  devpts: true,
-  devtmpfs: true,
-  efivarfs: true,
-  fusectl: true,
-  hugetlbfs: true,
-  mqueue: true,
-  nsfs: true,
-  overlay: true,
-  proc: true,
-  pstore: true,
-  ramfs: true,
-  rpc_pipefs: true,
-  securityfs: true,
-  selinuxfs: true,
-  squashfs: true,
-  sysfs: true,
-  tmpfs: true,
-  tracefs: true,
-};
-
-/** /proc/self/mountinfo → one mount per filesystem, keeping the shortest path of its bind mounts. */
-export function parseMounts(mountinfo: string): Mount[] {
-  const byDevice = new Map<string, Mount>();
-  for (const line of mountinfo.split("\n")) {
-    // id parent major:minor root path options [optional…] - type source super-options
-    const fields = line.split(" ");
-    const separator = fields.indexOf("-", 6);
-    const device = fields[2];
-    const path = fields[4];
-    const type = fields[separator + 1];
-    const source = fields[separator + 2];
-    if (separator < 0 || !device || !path || !type || source === undefined || SKIPPED_TYPES[type] === true) continue;
-    // The kernel escapes space, tab, newline, and backslash in paths as octal.
-    const mount = {
-      path: path.replaceAll(/\\(\d{3})/g, (_match, octal: string) => String.fromCodePoint(Number.parseInt(octal, 8))),
-      type,
-      source,
-    };
-    const kept = byDevice.get(device);
-    if (!kept || mount.path.length < kept.path.length) byDevice.set(device, mount);
-  }
-  return [...byDevice.values()];
-}
-
-/** /proc/stat and each process's /proc/[pid]/stat by pid, read together. */
-export interface ProcessFiles {
-  stat: string;
-  processes: Record<string, string>;
-}
-
-/** CPU time at one moment, in jiffies. */
-export interface ProcessCounters {
-  at: number;
-  /** All cores' time, busy or idle. */
-  host: number;
-  cores: number;
-  /** By pid and start time, so a reused pid is not taken for the process that had it before. */
-  processes: Record<string, { pid: number; name: string; ticks: number }>;
-}
-
-export function parseProcesses(files: ProcessFiles, at: number): ProcessCounters {
-  const { cpu, cores } = parseStat(files.stat);
-  const processes: ProcessCounters["processes"] = {};
-  for (const [pid, text] of Object.entries(files.processes)) {
-    // pid (comm) state …: comm may hold spaces and parentheses itself.
-    const close = text.lastIndexOf(")");
-    const open = text.indexOf("(");
-    if (open < 0 || close < open) continue;
-    // From field 3, state, on: utime and stime are fields 14 and 15, starttime field 22.
-    const fields = text.slice(close + 2).split(" ");
-    const startTime = fields[19];
-    const ticks = Number(fields[11]) + Number(fields[12]);
-    if (fields.length < 20 || !startTime || !Number.isFinite(ticks)) continue;
-    processes[`${pid} ${startTime}`] = {
-      pid: Number(pid),
-      name: text.slice(open + 1, close),
-      ticks,
-    };
-  }
-  return { at, host: jiffies(cpu), cores: cores.length, processes };
-}
-
-export interface BusyProcess {
-  pid: number;
-  /** comm: "node", "kworker/3:1". */
-  name: string;
-  /** Percent of one core over the interval: 250 is two and a half cores. */
-  cpu: number;
-}
-
-/** The `count` processes that used the most CPU between two reads. */
-export function busiestProcesses(before: ProcessCounters, after: ProcessCounters, count: number): BusyProcess[] {
-  // The host's jiffies stand in for the clock, so neither the tick rate nor the read's own delay matters.
-  const coreJiffies = (after.host - before.host) / after.cores;
-  if (coreJiffies <= 0) return [];
-  const busy: BusyProcess[] = [];
-  for (const [key, { pid, name, ticks }] of Object.entries(after.processes)) {
-    // One the previous read did not see started since: all its time falls in the interval.
-    const used = ticks - (before.processes[key]?.ticks ?? 0);
-    if (used > 0) busy.push({ pid, name, cpu: (used / coreJiffies) * 100 });
-  }
-  return busy.toSorted((first, second) => second.cpu - first.cpu).slice(0, count);
-}
-
-/** One process's /proc/[pid]/status and cmdline, and where its cwd link points; null where unreadable, as another user's cwd is. */
-export interface ProcessDetailFiles {
-  status: string | null;
-  cmdline: string | null;
-  cwd: string | null;
-}
-
-export interface TopProcess extends BusyProcess {
-  /** Resident bytes; null for kernel threads. */
-  memory: number | null;
-  /** Empty for kernel threads. */
-  argv: string[];
-  cwd: string | null;
-}
-
-export function topProcess(busy: BusyProcess, { status, cmdline, cwd }: ProcessDetailFiles): TopProcess {
-  const rss = status && /^VmRSS:\s+(\d+) kB/m.exec(status)?.[1];
-  return {
-    ...busy,
-    memory: rss ? Number(rss) * 1024 : null,
-    argv: cmdline ? cmdline.split("\0").filter((arg) => arg !== "") : [],
-    cwd,
   };
 }

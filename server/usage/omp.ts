@@ -10,7 +10,7 @@ import { DEFAULT_PROFILE, type DaemonEnv } from "./agents";
 const PROFILE_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** omp sessions export these to their children; inherited, they would override `--profile`. */
-const STORE_ENV_KEYS = ["OMP_PROFILE", "PI_PROFILE", "PI_CODING_AGENT_DIR", "PI_CONFIG_FILES"];
+const STORE_ENV_KEYS = new Set(["OMP_PROFILE", "PI_PROFILE", "PI_CODING_AGENT_DIR", "PI_CONFIG_FILES"]);
 
 const USAGE_TIMEOUT_MS = 20_000;
 
@@ -64,8 +64,7 @@ export function listProfiles(location: OmpLocation = {}): string[] {
 }
 
 export async function runOmpUsage(profile: string): Promise<unknown> {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const key of STORE_ENV_KEYS) delete env[key];
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !STORE_ENV_KEYS.has(key)));
   // `--profile` must precede the subcommand: after it, omp hands the flag to `usage`. Extensions
   // stay off so polling never runs third-party code; their providers' logins then lack reports.
   const args = ["--profile", profile, "usage", "--json", "--no-extensions"];

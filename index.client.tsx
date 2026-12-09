@@ -1,7 +1,7 @@
 import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SidebarRow, SidebarSeparator } from "@getpaseo/plugin/client/ui";
 import type { FunctionComponent } from "react";
-import { createUsagePill } from "./client/pills";
+import { syncComposerPills } from "./client/pills";
 import {
   createPullRequestBadge,
   createPullRequestsPage,
@@ -51,6 +51,7 @@ export default function contribute(client: PluginClientContext) {
   const usage = createUsageStore(client);
   const pullRequests = createPullRequestsStore(client);
   const system = createSystemStore(client);
+  const stopPills = syncComposerPills(client, usage);
   const features: Feature[] = [
     {
       id: PULL_REQUESTS_SCREEN,
@@ -77,20 +78,25 @@ export default function contribute(client: PluginClientContext) {
       Trailing: createSystemTrailing(system),
     },
   ];
+  // Apps before 0.20 have no actions; phone apps lag the daemon, and there the sidebar rows alone open the screens.
+  const hasActions = "addAction" in client;
   const removals = features.flatMap((feature) => [
     client.addScreen({ id: feature.id, title: feature.title, Component: feature.Page }),
     client.addSidebarFooterItem({ id: feature.id, title: feature.title, Component: footerRow(feature) }),
-    client.addAction({
-      id: feature.action,
-      title: `Open ${feature.title}`,
-      icon: feature.icon,
-      context: "global",
-      run: (context) => context.openScreen({ screenId: feature.id }),
-    }),
-    client.addCommandCenterItem({ id: `open-${feature.id}`, action: feature.action }),
+    ...(hasActions
+      ? [
+          client.addAction({
+            id: feature.action,
+            title: `Open ${feature.title}`,
+            icon: feature.icon,
+            context: "global",
+            run: (context) => context.openScreen({ screenId: feature.id }),
+          }),
+          client.addCommandCenterItem({ id: `open-${feature.id}`, action: feature.action }),
+        ]
+      : []),
   ]);
   removals.push(
-    client.addComposerPillItem({ id: "usage", title: "Usage", Component: createUsagePill(usage) }),
     client.addSettingsScreen({ id: USAGE_SCREEN, title: "Usage", icon: "Gauge", Component: UsageSettings }),
     client.addWorkspaceRowBadgeItem({
       id: "pull-request",
@@ -109,6 +115,7 @@ export default function contribute(client: PluginClientContext) {
     const removed = removals.map(async (remove) => {
       await remove();
     });
+    stopPills();
     usage.dispose();
     pullRequests.dispose();
     system.dispose();

@@ -113,11 +113,11 @@ it("lists pull requests from a fresh GitHub read", async () => {
 
 it("reads usage for every omp profile and Paseo's own sources", async () => {
   const usage = await call(usageRpc, { agents: [], refresh: true });
-  expect(usage.errors).toEqual([]);
+  expect(usage.errors).toStrictEqual([]);
   expect(usage.accounts.length).toBeGreaterThan(0);
   printUsage(usage);
   const subscribed = await pushed(usageFeed, { agents: [] }, () => true);
-  expect(subscribed.accounts.map(({ id }) => id)).toEqual(usage.accounts.map(({ id }) => id));
+  expect(subscribed.accounts.map(({ id }) => id)).toStrictEqual(usage.accounts.map(({ id }) => id));
 });
 
 it("pushes every sample of this host, with bars over the asked range and its filesystems", async () => {
@@ -126,7 +126,7 @@ it("pushes every sample of this host, with bars over the asked range and its fil
   const view = await pushed(systemFeed, { history }, (event) => event.sampledAt !== null);
   await pushed(systemFeed, { history }, sampledAfter(present(view.sampledAt, "sample")));
   expect(view.error).toBeNull();
-  expect(view.charts.map(({ id }) => id)).toEqual(expect.arrayContaining(["cpu", "memory", "load"]));
+  expect(view.charts.map(({ id }) => id)).toStrictEqual(expect.arrayContaining(["cpu", "memory", "load"]));
   expect(view.charts.every(({ peak }) => peak.length === 60)).toBe(true);
   expect(view.filesystems.map(({ path }) => path)).toContain("/");
   console.log(`  ${view.host}: ${view.headline?.map(({ text, tone }) => `${text} (${tone})`).join(" · ")}`);
