@@ -6,7 +6,7 @@ import { profileForProvider } from "./agents";
 import { agentDbPath, listProfiles, readPinnedIdentity, runOmpUsage } from "./omp";
 import { buildUsageView } from "./view";
 
-export const USAGE_MAX_AGE_MS = 120_000;
+const USAGE_MAX_AGE_MS = 120_000;
 /** A manual refresh still reuses a run this fresh, so repeated presses cost nothing. */
 const REFRESH_MAX_AGE_MS = 10_000;
 const CONFIG_MAX_AGE_MS = 30_000;
@@ -55,8 +55,8 @@ export function createUsageLoader(changed: () => void): LoadUsage {
 
 /**
  * `changed` runs when Paseo's own usage sources answer, so subscribers may see something new. They
- * answer for every source at once, this plugin's included, and wait on the slowest, so a view
- * serves their last answer while a newer one comes; only the first read waits.
+ * answer for every source at once and wait on the slowest, so a view serves their last answer
+ * while a newer one comes; only the first read waits.
  */
 export function createUsageHandler(load: LoadUsage, changed: () => void) {
   const config = createCachedRead<unknown>();

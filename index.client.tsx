@@ -1,7 +1,7 @@
 import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SidebarRow, SidebarSeparator } from "@getpaseo/plugin/client/ui";
 import type { FunctionComponent } from "react";
-import { syncComposerPills } from "./client/pills";
+import { createUsagePill } from "./client/pills";
 import {
   createPullRequestBadge,
   createPullRequestsPage,
@@ -17,9 +17,14 @@ import { createUsagePage, createUsageTrailing, USAGE_SCREEN } from "./client/usa
 import { UsageSettings } from "./client/usage-settings";
 import { createUsageStore } from "./client/usage-store";
 
-/** A screen and the sidebar footer row that opens it, with the feature's status in the row's trailing slot. */
+/**
+ * A screen, the sidebar footer row that opens it with the feature's status in the row's trailing
+ * slot, and an action that opens it from the Command Center or keys the user binds.
+ */
 interface Feature {
   id: string;
+  /** The opening action's id; Settings saves the user's keys under it, so it never changes. */
+  action: string;
   title: string;
   icon: string;
   Page: FunctionComponent<PluginSurfaceProps>;
@@ -46,23 +51,46 @@ export default function contribute(client: PluginClientContext) {
   const usage = createUsageStore(client);
   const pullRequests = createPullRequestsStore(client);
   const system = createSystemStore(client);
-  const stopPills = syncComposerPills(client, usage);
   const features: Feature[] = [
     {
       id: PULL_REQUESTS_SCREEN,
+      action: "open.pulls",
       title: "Pull requests",
       icon: "GitPullRequest",
       Page: createPullRequestsPage(pullRequests),
       Trailing: createPullRequestsTrailing(pullRequests),
     },
-    { id: USAGE_SCREEN, title: "Usage", icon: "Gauge", Page: createUsagePage(usage), Trailing: createUsageTrailing(usage) },
-    { id: SYSTEM_SCREEN, title: "System", icon: "Activity", Page: createSystemPage(system), Trailing: createSystemTrailing(system) },
+    {
+      id: USAGE_SCREEN,
+      action: "open.usage",
+      title: "Usage",
+      icon: "Gauge",
+      Page: createUsagePage(usage),
+      Trailing: createUsageTrailing(usage),
+    },
+    {
+      id: SYSTEM_SCREEN,
+      action: "open.system",
+      title: "System",
+      icon: "Activity",
+      Page: createSystemPage(system),
+      Trailing: createSystemTrailing(system),
+    },
   ];
   const removals = features.flatMap((feature) => [
     client.addScreen({ id: feature.id, title: feature.title, Component: feature.Page }),
     client.addSidebarFooterItem({ id: feature.id, title: feature.title, Component: footerRow(feature) }),
+    client.addAction({
+      id: feature.action,
+      title: `Open ${feature.title}`,
+      icon: feature.icon,
+      context: "global",
+      run: (context) => context.openScreen({ screenId: feature.id }),
+    }),
+    client.addCommandCenterItem({ id: `open-${feature.id}`, action: feature.action }),
   ]);
   removals.push(
+    client.addComposerPillItem({ id: "usage", title: "Usage", Component: createUsagePill(usage) }),
     client.addSettingsScreen({ id: USAGE_SCREEN, title: "Usage", icon: "Gauge", Component: UsageSettings }),
     client.addWorkspaceRowBadgeItem({
       id: "pull-request",
@@ -81,7 +109,6 @@ export default function contribute(client: PluginClientContext) {
     const removed = removals.map(async (remove) => {
       await remove();
     });
-    stopPills();
     usage.dispose();
     pullRequests.dispose();
     system.dispose();

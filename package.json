@@ -28,8 +28,8 @@
     "screenshots": "node scripts/screenshots.ts"
   },
   "devDependencies": {
-    "@getpaseo/client": "0.18.2",
-    "@getpaseo/plugin": "0.18.2",
+    "@getpaseo/client": "0.20.3",
+    "@getpaseo/plugin": "0.20.3",
     "@j178/prek": "0.5.11",
     "@resvg/resvg-js": "^2.6.2",
     "@types/fontkit": "2.0.9",

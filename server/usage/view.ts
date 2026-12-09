@@ -1,22 +1,17 @@
-import { type UsageAccount, type UsageDetail, type UsageReport, type UsageScope, windowFromUsedPct } from "@getpaseo/plugin/server/usage";
 import { countdown, DAY_MS, percent, usd } from "../../shared/format";
 import { worstTone } from "../../shared/tone";
-import { type AccountView, type AgentRef, resetsText, type Summary, type UsageView, windowState } from "../../shared/usage";
+import { type AccountView, type AgentRef, type Summary, type UsageView, windowState } from "../../shared/usage";
 import { type Account, type Balance, type ProfileUsage, readAccounts, type Window } from "./accounts";
-import { bindAgents, type DaemonEnv, ompVendorOf, type PinLookup, profileOf } from "./agents";
+import { bindAgents, type DaemonEnv, type PinLookup } from "./agents";
 import { runsOutAt } from "./pace";
 import { readPaseoAccounts } from "./paseo";
 import { avatars, FALLBACK_AVATAR } from "./avatars";
-import { PROVIDERS } from "./providers";
 import { accountOutlook, byUseOrder, outlookOf, redeemable, resetScope, weeklyWindows } from "./weekly";
 
 export interface UsageInput {
   /** Every omp profile on disk, default first. */
   profiles: readonly ProfileUsage[];
-  /**
-   * `paseo.providers.listUsage()`, as Paseo gave it: what its own usage sources read. Absent where
-   * only omp's logins are wanted, as for this plugin's own sources.
-   */
+  /** `paseo.providers.listUsage()`, as Paseo gave it: what its own usage sources read. Absent where only omp's logins are wanted. */
   paseoUsage?: unknown;
   /** Why `paseo.providers.listUsage()` failed, when it did; null or absent when it did not. */
   paseoError?: string | null;
@@ -167,17 +162,18 @@ function mergeAccounts(omp: readonly Account[], paseo: readonly Account[]): Acco
   return merged;
 }
 
-/** Whether a Paseo usage source is one of this plugin's own. */
-function isOurSource(sourceId: string): boolean {
-  return USAGE_SOURCES.some(({ id }) => id === sourceId);
-}
+/** Paseo's built-in omp source: it reads the logins this plugin reads from omp, without their profiles or banked resets. */
+const PASEO_OMP_SOURCE = "omp";
 
 /** The usage view from raw reads: omp outputs per profile, Paseo's own sources, Paseo config, agents, and omp's session pins. */
 export function buildUsageView(input: UsageInput): UsageView {
   const { now } = input;
   const read = readAccounts(input.profiles);
   // An account its source reports no limits for has nothing to show. Pace counts from the reading, not from now.
-  const accounts = mergeAccounts(read.accounts, readPaseoAccounts(input.paseoUsage, isOurSource, now))
+  const accounts = mergeAccounts(
+    read.accounts,
+    readPaseoAccounts(input.paseoUsage, (source) => source === PASEO_OMP_SOURCE, now),
+  )
     .filter((account) => account.problem !== null || account.windows.length + account.balances.length > 0)
     .map((account) => ({
       ...account,
@@ -254,129 +250,5 @@ export function buildUsageView(input: UsageInput): UsageView {
     pills,
     fetchedAt: fetched.length > 0 ? Math.min(...fetched) : null,
     errors,
-  };
-}
-
-/** One source per named provider on Paseo's Usage screen, then one for every other provider. */
-export interface UsageSource {
-  id: string;
-  label: string;
-  /** Whether it reports this omp provider's logins. */
-  owns(provider: string): boolean;
-}
-
-export const USAGE_SOURCES: readonly UsageSource[] = [
-  ...Object.entries(PROVIDERS).map(([provider, { name }]) => ({
-    id: `omp-${provider}`,
-    label: `${name} (omp)`,
-    owns: (id: string) => id === provider,
-  })),
-  { id: "omp", label: "omp", owns: (id: string) => !(id in PROVIDERS) },
-];
-
-/** Vendors whose omp sessions Paseo's built-in sources already report; ours would be a second card. */
-const BUILT_IN_SESSION_VENDORS: Record<string, true> = { anthropic: true };
-
-/** The logins a Usage-screen scope lists: those of one omp profile and vendor, every one when both are absent. */
-export interface LoginFilter {
-  profile?: string;
-  vendor?: string;
-}
-
-/**
- * Global scopes list every login; an omp session, those of its profile and model vendor; any
- * other session, none (null). A session whose env moves omp's store elsewhere has logins this
- * plugin does not read.
- */
-export function scopeLogins(scope: UsageScope, daemonEnv: DaemonEnv): LoginFilter | null {
-  if (scope.kind === "global") return {};
-  const vendor = scope.provider === "omp" ? ompVendorOf(scope.model ?? null) : null;
-  if (vendor === null) return null;
-  const { env } = scope;
-  const moved = (["PI_CONFIG_DIR", "PI_CODING_AGENT_DIR", "XDG_DATA_HOME"] as const).some(
-    (key) => env[key] !== undefined && env[key] !== daemonEnv[key],
-  );
-  if (moved || BUILT_IN_SESSION_VENDORS[vendor] === true) return null;
-  return { profile: profileOf(env), vendor };
-}
-
-/**
- * One entry per profile holding a login: Paseo merges equal keys into one card and falls back
- * through the profiles in order. omp pins one login per session, which the scope does not name.
- */
-export function discoverAccounts(source: UsageSource, filter: LoginFilter, accounts: readonly AccountView[]): UsageAccount[] {
-  return accounts
-    .filter((account) => source.owns(account.provider) && (filter.vendor === undefined || account.provider === filter.vendor))
-    .flatMap((account) =>
-      account.profiles
-        .filter((profile) => filter.profile === undefined || profile === filter.profile)
-        .map((profile) => ({
-          key: account.id,
-          // The catch-all source mixes vendors, so its entries name theirs.
-          label: source.id === "omp" ? account.title : account.label,
-          harness: "OMP",
-          input: { profile, account: account.id },
-        })),
-    );
-}
-
-/** "2026-12-10" for an epoch-millisecond time. */
-function isoDate(at: number): string {
-  return new Date(at).toISOString().slice(0, 10);
-}
-
-/**
- * Paseo's Usage screen words resets and pace itself, inline with each limit. Only weekly limits are
- * summary windows, so its sidebar strip pins them alone. Details lead with what to do: use the account
- * before quota resets unused, or unlock it with a banked reset; their times are on the limit's own line.
- */
-export function toUsageReport(account: AccountView): UsageReport {
-  if (account.problem !== null) {
-    return { status: "unavailable", problem: { kind: "no_quota", detail: account.problem } };
-  }
-  const details: UsageDetail[] = [];
-  for (const window of account.windows) {
-    if (window.outlook !== "unused") continue;
-    const value = `${percent(100 - window.usedPct)} of ${window.label} resets unused`;
-    details.push({ id: `use-first-${window.id}`, label: "↓ Use first", value, tone: "warning" });
-  }
-  if (account.redeem) {
-    const value = "the weekly limit is full for over a day; a banked full reset clears it now";
-    details.push({ id: "redeem", label: "⟲ Unlock with a banked reset", value, tone: "warning" });
-  }
-  if (account.resets.length > 0) {
-    details.push({ id: "banked-resets", label: "Banked resets", value: resetsText(account.resets, isoDate) });
-  }
-  if (account.organization) {
-    details.push({ id: "organization", label: "Organization", value: account.organization });
-  }
-  return {
-    status: "available",
-    ...(account.plan === null ? {} : { planLabel: account.plan }),
-    // With the window's length and the reading's time, Paseo's Usage screen shows each window's pace.
-    ...(account.fetchedAt === null ? {} : { observedAt: new Date(account.fetchedAt).toISOString() }),
-    windows: account.windows.map(({ id, label, shortLabel, weekly, usedPct, resetsAt, durationMs, tone }) =>
-      windowFromUsedPct({
-        id,
-        label,
-        shortLabel,
-        summary: weekly,
-        utilizationPct: usedPct,
-        resetsAt: resetsAt === null ? null : new Date(resetsAt).toISOString(),
-        ...(durationMs === null ? {} : { durationSeconds: durationMs / 1_000 }),
-        tone,
-      }),
-    ),
-    balances: account.balances.map(({ id, label, unit, used, limit, remaining, resetsAt, tone }) => ({
-      id,
-      label,
-      unit,
-      used,
-      limit,
-      remaining,
-      resetsAt: resetsAt === null ? null : new Date(resetsAt).toISOString(),
-      tone,
-    })),
-    details,
   };
 }

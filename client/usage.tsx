@@ -1,4 +1,4 @@
-import type { PluginButtonContentProps, PluginHostProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
+import type { PluginComposerPillPopoverProps, PluginHostProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { useSettings } from "@getpaseo/plugin/client";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { type ReactNode, useState } from "react";
@@ -24,8 +24,6 @@ export const USAGE_SCREEN = "usage";
 
 /** Paseo places a popover from its measured size, so the body needs a definite width; compact layouts are full-width sheets. */
 const POPOVER_WIDTH = 380;
-/** Past this, a desktop popover scrolls rather than running off the window. */
-const POPOVER_MAX_HEIGHT = 560;
 
 function tokenCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
@@ -67,15 +65,18 @@ function UsageStatus({ store, theme, children }: Themed & { store: UsageStore; c
   );
 }
 
-/** Every popover and sheet: `UsageStatus`, then `children`, scrolling when tall. */
+/**
+ * Every popover and sheet: `UsageStatus` pinned, then `children`, scrolling when tall. Paseo hands
+ * a popover a bare canvas it bounds, so the body brings its own padding and scrolling.
+ */
 function PopoverBody({ store, theme, layout, children }: PluginHostProps & { store: UsageStore; children: ReactNode }) {
   const s = styles(theme);
   return (
-    <View style={{ gap: 12, width: layout.compact ? undefined : POPOVER_WIDTH }}>
+    <View style={{ flex: 1, minHeight: 0, gap: 12, padding: 12, width: layout.compact ? undefined : POPOVER_WIDTH }}>
       <UsageStatus store={store} theme={theme}>
         <Text style={s.strong}>Usage</Text>
       </UsageStatus>
-      <ScrollView style={{ maxHeight: layout.compact ? undefined : POPOVER_MAX_HEIGHT }} contentContainerStyle={{ gap: 12 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12 }}>
         {children}
       </ScrollView>
     </View>
@@ -204,9 +205,9 @@ function AccountCard({
 
 /** Pill popover: the account this session draws from, its running totals, and where it could move. */
 export function createAgentPopover(store: UsageStore) {
-  return function AgentUsagePopover(props: PluginButtonContentProps) {
+  return function AgentUsagePopover(props: PluginComposerPillPopoverProps) {
     const { snapshot, agents } = useLiveState(store);
-    if (props.context !== "agent" || !snapshot) return null;
+    if (!snapshot) return null;
     const pill = snapshot.pills[props.agentId];
     const account = snapshot.accounts.find((candidate) => candidate.id === pill?.accountId);
     if (!pill || !account) return null;

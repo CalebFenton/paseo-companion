@@ -12,7 +12,7 @@ const time = z.string().nullable().catch(null);
 const count = z.number().nullable().catch(null);
 
 const entrySchema = z.object({
-  /** The usage source's id: "claude", "cursor", or this plugin's own "omp-anthropic". */
+  /** The usage source's id: "claude", "cursor", or the built-in "omp". */
   providerId: z.string(),
   /** "<source label> (<account>)", or the source label alone where the account has no name. */
   displayName: z.string(),

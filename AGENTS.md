@@ -6,9 +6,9 @@ A Paseo plugin: Usage, Pull requests, and System screens. [README.md](README.md)
 
 | Path                | Runs in                        | Owns                                                                                                                                                        |
 | ------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.server.ts`   | the plugin process, under Node | Registers RPCs, feeds, hooks, and usage sources.                                                                                                            |
+| `index.server.ts`   | the plugin process, under Node | Registers RPCs, feeds, and hooks.                                                                                                                           |
 | `server/<feature>/` | the plugin process             | Reads (omp, `gh`, Paseo, `/proc`), caches them, and builds each view.                                                                                       |
-| `index.client.tsx`  | the Paseo app (React Native)   | Registers screens, sidebar rows, badges, and pills.                                                                                                         |
+| `index.client.tsx`  | the Paseo app (React Native)   | Registers screens, sidebar rows, badges, pills, and actions.                                                                                                |
 | `client/`           | the Paseo app                  | Stores that subscribe to feeds, and components that render views.                                                                                           |
 | `shared/`           | both                           | The RPC and feed contracts as zod schemas, the view types, pure formatting, and the mark's geometry (`mark.ts`).                                            |
 | `fixtures/`         | tests                          | `*.input.json` are captured reads; `*.view.json` are the views the tests build from them.                                                                   |

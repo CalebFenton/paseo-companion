@@ -14,12 +14,12 @@ export interface DaemonEnv {
 }
 
 /** The omp profile an environment picks. */
-export function profileOf(env: DaemonEnv): string {
+function profileOf(env: DaemonEnv): string {
   return (env.OMP_PROFILE ?? env.PI_PROFILE)?.trim() || DEFAULT_PROFILE;
 }
 
 /** The omp provider of a `<omp provider>/<model id>` model, or null for any other model. */
-export function ompVendorOf(model: string | null): string | null {
+function ompVendorOf(model: string | null): string | null {
   const slash = model?.indexOf("/") ?? -1;
   return model && slash > 0 ? model.slice(0, slash) : null;
 }

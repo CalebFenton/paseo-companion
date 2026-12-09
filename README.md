@@ -2,9 +2,9 @@
 
 ![Paseo companion: usage, pull requests, system](brand/hero.svg)
 
-A [Paseo](https://paseo.sh) plugin with three screens, each opened from a row in the sidebar footer:
+A [Paseo](https://paseo.sh) plugin with three screens, each opened from a row in the sidebar footer or from the Command Center:
 
-- **Usage**: every account's weekly limit, from omp's profiles and Paseo's own usage sources, ranked in the order to use them so no quota resets unused. It also adds pills to each session's composer and signals to the cards on Paseo's Usage screen.
+- **Usage**: every account's weekly limit, from omp's profiles and Paseo's own usage sources, ranked in the order to use them so no quota resets unused. It also adds a pill to each session's composer.
 - **Pull requests**: the pull requests that need your reply, review, re-review, or merge. Each workspace's sidebar row shows the same status for its pull request.
 - **System**: CPU, memory, load, pressure, disk, network, and filesystems for each host.
 
@@ -38,7 +38,7 @@ Each login with its vendor's logo and its own glyph, ranked in the order to use 
 
 ## Install
 
-The plugin runs from this checkout. It needs Paseo 0.17 or later, plus `gh` and `omp` signed in.
+The plugin runs from this checkout. It needs Paseo 0.20 or later, plus `gh` and `omp` signed in.
 
 ```sh
 npm install

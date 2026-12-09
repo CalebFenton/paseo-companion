@@ -155,6 +155,8 @@ async function openPaseo(page: Page, now: number, views: Views): Promise<void> {
   });
   await page.routeWebSocket(/.*/, (route) => stubPlugin(views, route));
   await page.goto(ORIGIN);
+  // A fresh browser has never approved the plugin, so Paseo asks before running its client code.
+  await page.getByText("Allow", { exact: true }).click();
 }
 
 /** Paseo's footer row for one of this plugin's screens: `pull-requests`, `usage`, or `system`. */
