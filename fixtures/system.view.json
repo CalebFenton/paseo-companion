@@ -28,6 +28,30 @@
           "tone": "ok"
         }
       ],
+      "compactHeadline": [
+        {
+          "text": "cpu 92%",
+          "tone": "warning",
+          "kind": null
+        },
+        {
+          "text": "/ 85%",
+          "tone": "warning",
+          "kind": "filesystem"
+        }
+      ],
+      "summary": "cpu 92% over the last minute, mem 27%",
+      "alerts": [
+        {
+          "id": "filesystem:/",
+          "kind": "filesystem",
+          "label": "/",
+          "text": "85% · 34 GiB free",
+          "short": "/ 85%",
+          "tone": "warning",
+          "detail": "/ is 85% full: 34 GiB free of 244 GiB."
+        }
+      ],
       "charts": [
         {
           "id": "cpu",
@@ -264,6 +288,30 @@
         {
           "text": "mem 27%",
           "tone": "ok"
+        }
+      ],
+      "compactHeadline": [
+        {
+          "text": "cpu 92%",
+          "tone": "warning",
+          "kind": null
+        },
+        {
+          "text": "/ 85%",
+          "tone": "warning",
+          "kind": "filesystem"
+        }
+      ],
+      "summary": "cpu 92% over the last minute, mem 27%",
+      "alerts": [
+        {
+          "id": "filesystem:/",
+          "kind": "filesystem",
+          "label": "/",
+          "text": "85% · 34 GiB free",
+          "short": "/ 85%",
+          "tone": "warning",
+          "detail": "/ is 85% full: 34 GiB free of 244 GiB."
         }
       ],
       "charts": [

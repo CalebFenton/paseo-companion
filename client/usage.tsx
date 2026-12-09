@@ -1,11 +1,19 @@
-import type { PluginButtonContentProps, PluginHostProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
-import type { ReactNode } from "react";
+import type {
+  PluginButtonContentProps,
+  PluginHostProps,
+  PluginPopoverProps,
+  PluginSidebarItemProps,
+  PluginSurfaceProps,
+} from "@getpaseo/plugin/client";
+import type { FunctionComponent, ReactNode } from "react";
 import { Text, View } from "react-native";
 import { joinParts, usd } from "../shared/format";
-import { AccountMark, WeeklyStrip } from "./account-mark";
+import type { AccountView } from "../shared/usage";
+import { AccountMark } from "./account-mark";
+import { FooterRows } from "./footer";
 import { useLiveState } from "./live-store";
-import { Page, ReadStatus, styles, type Themed, TonedText } from "./ui";
+import { Page, PopoverFrame, type PopoverLink, ReadStatus, styles, type Themed, TonedText } from "./ui";
+import { PeekLogin, usageFooterRows } from "./usage-footer";
 import { AccountCard, ProfilesLine } from "./usage-card";
 import { AccountRow } from "./usage-row";
 import { listProblems, type UsageStore } from "./usage-store";
@@ -13,7 +21,6 @@ import { listProblems, type UsageStore } from "./usage-store";
 export const USAGE_SCREEN = "usage";
 
 /** Paseo places a popover from its measured size, so the body needs a definite width; compact layouts are full-width sheets. */
-const POPOVER_WIDTH = 380;
 
 function tokenCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
@@ -37,22 +44,23 @@ function UsageStatus({ store, theme, children }: Themed & { store: UsageStore; c
   );
 }
 
-/**
- * Every popover and sheet: `UsageStatus` pinned, then `children`, scrolling when tall. Paseo 0.20
- * hands a popover a bare canvas it bounds, so the body brings its own padding and shrinks to scroll
- * within it; older apps, which phones may still run, wrap it in their own padded scroll view.
- */
-function PopoverBody({ store, theme, layout, children }: PluginHostProps & { store: UsageStore; children: ReactNode }) {
-  const s = styles(theme);
+/** A usage popover: `UsageStatus` pinned above `children`. */
+function PopoverBody({
+  store,
+  theme,
+  layout,
+  open,
+  children,
+}: PluginHostProps & { store: UsageStore; open: PopoverLink | null; children: ReactNode }) {
+  const header = (
+    <UsageStatus store={store} theme={theme}>
+      <Text style={styles(theme).strong}>Usage</Text>
+    </UsageStatus>
+  );
   return (
-    <View style={{ flexShrink: 1, minHeight: 0, gap: 12, padding: 12, width: layout.compact ? undefined : POPOVER_WIDTH }}>
-      <UsageStatus store={store} theme={theme}>
-        <Text style={s.strong}>Usage</Text>
-      </UsageStatus>
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
-        {children}
-      </ScrollView>
-    </View>
+    <PopoverFrame theme={theme} layout={layout} header={header} open={open}>
+      {children}
+    </PopoverFrame>
   );
 }
 
@@ -73,7 +81,7 @@ export function createAgentPopover(store: UsageStore) {
       costUsd > 0 ? `${usd(costUsd)} (API-equivalent)` : null,
     ]);
     return (
-      <PopoverBody {...props} store={store}>
+      <PopoverBody {...props} store={store} open={null}>
         <AccountCard theme={props.theme} account={account} />
         {session === "" ? null : (
           <View style={{ ...s.section, ...s.row }}>
@@ -113,7 +121,7 @@ export function createAgentPopover(store: UsageStore) {
 
 /** What the row's symbols mean, once, above the list. */
 const LEGEND =
-  "Logo: vendor · glyph: which login. Bar: weekly limit used · paler: where it ends at this pace · │ now in the week. ↓ resets unused soon · ↑ runs out early · ⟲ banked resets";
+  "Logo: vendor. Bar: weekly limit used · paler: where it ends at this pace · │ now in the week. ↓ resets unused soon · ↑ runs out early · ⟲ banked resets";
 
 /** Every account in the order to use them, so no quota resets unused; one line each, details on a press. */
 export function createUsagePage(store: UsageStore) {
@@ -136,29 +144,58 @@ export function createUsagePage(store: UsageStore) {
 }
 
 /**
- * The sidebar footer row's trailing slot: the login about to let quota reset unused, by its mark,
- * with how much and when; else every account's weekly use as a strip of bars.
+ * The footer values' popover (a sheet on phones): each vendor with several logins, its logins in the
+ * order to use them, then the other vendors, then a link to the screen.
  */
-export function createUsageTrailing(store: UsageStore) {
-  return function UsageTrailing({ theme }: Themed) {
-    const { snapshot, error } = useLiveState(store);
-    if (!snapshot) {
-      return (
-        <TonedText theme={theme} tone={error ? "danger" : "ok"}>
-          {error ? "unavailable" : "…"}
-        </TonedText>
-      );
-    }
-    const alarm = snapshot.overview;
-    const account = alarm && snapshot.accounts.find((candidate) => candidate.id === alarm.accountId);
-    if (!alarm || !account) return <WeeklyStrip theme={theme} accounts={snapshot.accounts} />;
+function createUsagePopover(store: UsageStore) {
+  return function UsagePopover(props: PluginPopoverProps) {
+    const { snapshot } = useLiveState(store);
+    const s = styles(props.theme);
+    const accounts = new Map((snapshot?.accounts ?? []).map((account) => [account.id, account]));
+    const listed = (ids: readonly string[], named: (account: AccountView) => string) =>
+      ids.flatMap((id) => {
+        const account = accounts.get(id);
+        return account ? [<PeekLogin key={id} theme={props.theme} account={account} name={named(account)} />] : [];
+      });
+    const peek = snapshot?.sidebar.peek ?? { groups: [], others: [] };
     return (
-      <View accessibilityLabel={`${account.title}: ${alarm.text}`} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <AccountMark theme={theme} account={account} size={13} named />
-        <TonedText theme={theme} tone="ok" accent>
-          {alarm.text}
-        </TonedText>
-      </View>
+      <PopoverBody
+        {...props}
+        store={store}
+        open={{
+          label: "Open Usage",
+          onPress: () => {
+            props.close();
+            props.openScreen({ screenId: USAGE_SCREEN });
+          },
+        }}
+      >
+        {peek.groups.map((group) => (
+          <View key={group.vendor} style={{ gap: 8 }}>
+            <View style={s.label}>
+              <AccountMark theme={props.theme} account={group} />
+              <Text style={s.muted}>{`${group.vendor} · in the order to use them`}</Text>
+            </View>
+            {listed(group.accountIds, (account) => account.short ?? account.label)}
+          </View>
+        ))}
+        {peek.others.length > 0 ? (
+          <View style={{ ...s.section, gap: 8 }}>
+            <Text style={s.muted}>{peek.groups.length > 0 ? "Other vendors" : "Vendors"}</Text>
+            {listed(peek.others, (account) => account.vendor)}
+          </View>
+        ) : null}
+      </PopoverBody>
     );
+  };
+}
+
+/** The sidebar footer item: see `usageFooterRows`. */
+export function createUsageFooter(store: UsageStore): FunctionComponent<PluginSidebarItemProps> {
+  const Popover = createUsagePopover(store);
+  return function UsageFooter(item: PluginSidebarItemProps) {
+    const { snapshot, error } = useLiveState(store);
+    const rows = usageFooterRows({ theme: item.theme, item, snapshot, failed: error !== null, Popover, open: { screenId: USAGE_SCREEN } });
+    return <FooterRows item={item} rows={rows} />;
   };
 }

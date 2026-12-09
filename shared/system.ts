@@ -65,6 +65,31 @@ const processSchema = z.object({
 });
 export type ProcessView = z.infer<typeof processSchema>;
 
+const alertKindSchema = z.enum(["filesystem", "memory-pressure", "io-pressure"]);
+export type AlertKind = z.infer<typeof alertKindSchema>;
+
+/**
+ * A lasting problem, which the sidebar shows on a row of its own. It starts and clears with
+ * hysteresis on the daemon side, so it does not come and go with each sample.
+ */
+const alertSchema = z.object({
+  /** "filesystem:/srv/data", "memory-pressure". */
+  id: z.string(),
+  kind: alertKindSchema,
+  /** At most 16 characters, a long path shortened from the left: "…/docker/volumes", "Memory wait". */
+  label: z.string(),
+  /** Beside the label: "94% · 210 GiB free", "inodes 97% · 1.2 M free", "12% · fully stalled 4%". */
+  text: z.string(),
+  /** Label and reading in one, for a row that has room for one: "/srv/data 94%". */
+  short: z.string(),
+  tone: toneSchema,
+  /** A sentence: "/srv/data is 94% full: 210 GiB free of 3.5 TiB." */
+  detail: z.string(),
+});
+export type SystemAlert = z.infer<typeof alertSchema>;
+
+const readingSchema = z.object({ text: z.string(), tone: toneSchema });
+
 /** The host's view, pushed on subscribing and after every sample. */
 export const systemFeed = defineSubscription({
   name: "system.feed",
@@ -82,7 +107,16 @@ export const systemFeed = defineSubscription({
      * which a build's seconds at full load do not pin), then "mem 32%", or "load 146" when load is
      * worse than memory. The row does not truncate, and a third reading runs into its label.
      */
-    headline: z.array(z.object({ text: z.string(), tone: toneSchema })).nullable(),
+    headline: z.array(readingSchema).nullable(),
+    /**
+     * The headline for a narrow row: "cpu 43%" without its sparkline, then the worst alert's
+     * `short` in place of the second reading while one is up, with its kind for an icon.
+     */
+    compactHeadline: z.array(readingSchema.extend({ kind: alertKindSchema.nullable() })).nullable(),
+    /** The headline as a sentence, for screen readers: "cpu 43% over the last minute, mem 32%". */
+    summary: z.string().nullable(),
+    /** Worst first. */
+    alerts: z.array(alertSchema),
     charts: z.array(chartSchema),
     /** Busy share of every core in the latest sample; only with history. */
     cores: barsSchema.extend({ title: z.string(), detail: z.string() }).nullable(),

@@ -13,7 +13,7 @@ const NAME_COLUMN = 250;
 const STATE_COLUMN = 120;
 
 /** Under a row's bar: what its fullest weekly limit does next, worded by `when` as of now; else its first balance. */
-function nextStep(account: AccountView, weekly: WindowView | undefined, when: (time: number) => string): Summary | null {
+export function nextStep(account: AccountView, weekly: WindowView | undefined, when: (time: number) => string): Summary | null {
   if (account.problem) return { text: account.problem, tone: "warning", accent: false };
   const resetsAt = weekly?.resetsAt ?? null;
   if (weekly === undefined || resetsAt === null) {
@@ -37,13 +37,13 @@ function resetsBadge(account: AccountView): Summary | null {
 }
 
 /** The row's share used: its fullest weekly limit's `windowState`, else the first balance's share. */
-function usedText(account: AccountView, weekly: WindowView | undefined): string {
+export function usedText(account: AccountView, weekly: WindowView | undefined): string {
   if (weekly) return windowState(weekly);
   return account.usedPct === null ? "–" : percent(account.usedPct);
 }
 
 /** The row's bar: its fullest weekly limit, else its first balance's share; none without either. */
-function RowMeter({ theme, account, weekly, now }: Themed & { account: AccountView; weekly: WindowView | undefined; now: number }) {
+export function RowMeter({ theme, account, weekly, now }: Themed & { account: AccountView; weekly: WindowView | undefined; now: number }) {
   const [balance] = account.balances;
   if (weekly) return <WindowMeter theme={theme} window={weekly} now={now} height={8} />;
   if (balance && account.usedPct !== null) return <Meter theme={theme} fraction={account.usedPct / 100} tone={balance.tone} height={8} />;

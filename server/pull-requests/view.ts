@@ -2,6 +2,7 @@ import { countdown, epoch, joinParts, plural } from "../../shared/format";
 import type { CheckOutTarget, PullRequestBadge, PullRequestRow, PullRequestSectionId, PullRequestsView } from "../../shared/pull-requests";
 import { type Assessed, type Attention, assess } from "./attention";
 import { type BatchKind, type PullRequestSummary, readAnswers } from "./github";
+import { buildGroups } from "./groups";
 import { type Checkout, findHolder, type WorkspacePlan } from "./workspaces";
 
 /**
@@ -254,6 +255,7 @@ export function buildPullRequestsView({ plan, checkouts, answers, now }: PullReq
   ]).size;
   // A directory git cannot read, such as one deleted under Paseo, is one Paseo will not read either.
   const unread = plan.unmatched.filter((workspace) => workspace.unread && checkouts[workspace.id] !== undefined).length;
+  const failed = new Map(read.problems.map(({ kind }) => [kind, KINDS[kind].missing]));
   const missing = Object.entries(KINDS).flatMap(([kind, labels]) =>
     read.problems.some((problem) => problem.kind === kind) ? [labels.missing] : [],
   );
@@ -267,8 +269,11 @@ export function buildPullRequestsView({ plan, checkouts, answers, now }: PullReq
         holding > 0 ? `${plural(holding, "workspace")} with a pull request` : null,
         unread > 0 ? `Paseo is still reading ${plural(unread, "workspace")}` : null,
       ]),
-      needing,
-      ready: sections.find(({ id }) => id === "merge")?.rows.length ?? 0,
+      ...buildGroups(
+        grouped.map(({ section, shown }) => ({ id: section.id, items: shown.map(({ item }) => item) })),
+        failed,
+        now,
+      ),
       error:
         missing.length > 0 ? { message: `Couldn't load ${missing.join(" and ")}. Trying again in a few minutes.`, detail: problems } : null,
     },

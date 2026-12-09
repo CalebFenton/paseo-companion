@@ -49,18 +49,51 @@ const sectionSchema = z.object({
   folded: z.object({ title: z.string(), rows: z.array(rowSchema).min(1) }).nullable(),
 });
 
+/** Paseo's badge tones: danger needs the viewer's answer, warning their move, info their review, muted nothing yet. */
+const badgeToneSchema = z.enum(["muted", "success", "warning", "danger", "info"]);
+export type PullRequestTone = z.infer<typeof badgeToneSchema>;
+
 /** A workspace's pull request at a glance, on its sidebar row. */
 const badgeSchema = z.object({
   /** What it needs, in a word or two: "reply", "merge", "no reviewer", "waiting 3d". */
   label: z.string(),
-  /** Paseo's badge tones: danger needs the viewer's answer, warning their move, info their review, muted nothing yet. */
-  tone: z.enum(["muted", "success", "warning", "danger", "info"]),
+  tone: badgeToneSchema,
   /** The list's section holding it, whose icon the badge shows. */
   section: sectionIdSchema,
   /** For screen readers and the tooltip: "#1796 · 2 open threads · approved". */
   detail: z.string(),
 });
 export type PullRequestBadge = z.infer<typeof badgeSchema>;
+
+const groupIdSchema = z.enum(["mine", "theirs"]);
+export type PullRequestGroupId = z.infer<typeof groupIdSchema>;
+
+/** Text in one of the badge tones; info is the foreground color, the viewer's review to give. */
+const tonedTextSchema = z.object({ text: z.string(), tone: badgeToneSchema });
+
+/** Sections needing the viewer, by whose pull requests they hold: their own, or others' asking for a review. */
+const groupSchema = z.object({
+  id: groupIdSchema,
+  /** "My PRs", "To review". */
+  label: z.string(),
+  /** Its sections with pull requests, in the screen's order. */
+  segments: z.array(
+    z.object({
+      section: sectionIdSchema,
+      count: z.number(),
+      tone: badgeToneSchema,
+      /** For screen readers: "2 ready to merge". */
+      label: z.string(),
+    }),
+  ),
+  /** "oldest 4d": how long the oldest open review request has waited, warning after 2 days; null when unknown. */
+  note: tonedTextSchema.nullable(),
+  /** What a failed read left out of it: "some review requests"; null when every read answered. */
+  partial: z.string().nullable(),
+  /** Everything it says, for screen readers: "My PRs: 2 ready to merge, 3 to respond to. Couldn't load some of your pull requests." */
+  detail: z.string(),
+});
+export type PullRequestGroup = z.infer<typeof groupSchema>;
 
 const viewSchema = z.object({
   /** Most actionable first; only sections with pull requests. */
@@ -69,10 +102,10 @@ const viewSchema = z.object({
   badges: z.record(z.string(), badgeSchema),
   /** "3 pull requests need you · 6 approved without you · 4 waiting on others · 2 workspaces with a pull request · Paseo is still reading 4 workspaces". */
   summary: z.string(),
-  /** Pull requests needing the viewer: those outside Approved without you and Waiting on others, folded ones included. */
-  needing: z.number(),
-  /** Pull requests in Ready to merge. */
-  ready: z.number(),
+  /** The groups with pull requests needing the viewer, or with a failed read; empty when all is clear. */
+  groups: z.array(groupSchema),
+  /** The footer's one line on phones, in parts to join as they are: "7 mine", " · ", "21 to review"; "all clear"; " ⚠" after a partial read. */
+  compact: z.array(tonedTextSchema),
   /** What GitHub could not answer; the sections hold whatever it did answer. */
   error: z
     .object({

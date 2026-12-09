@@ -90,13 +90,20 @@ function sampledAfter(at: number): (event: SystemView) => boolean {
 function printAccount(account: AccountView): void {
   const resets = account.resets.map(({ scope, count, usable }) => `⟲ ${count} ${scope} (${usable} usable)`).join(", ");
   const limits = account.windows.map(limitText).join(" · ");
-  const mark = `${account.avatar.symbol} ${account.vendor}`;
+  const mark = account.short === null ? account.vendor : `${account.vendor} ${account.short}`;
   console.log(`    ${mark} ${account.label}: ${joinParts([limits, resets === "" ? null : resets, account.redeem ? "UNLOCK" : null])}`);
 }
 
+function chips(list: readonly { short: string | null; vendor: string; text: string }[]): string {
+  return list.map((chip) => `${chip.short ?? chip.vendor} ${chip.text}`).join(", ");
+}
+
 function printUsage(usage: UsageView): void {
-  const alarm = usage.overview;
-  const sidebar = alarm ? `${usage.accounts.find(({ id }) => id === alarm.accountId)?.label}: ${alarm.text}` : "weekly strip";
+  const { usage: row, groups } = usage.sidebar;
+  const sidebar = [
+    row.note?.text ?? chips(row.chips),
+    ...groups.map((group) => `${group.vendor}: ${group.note?.text ?? chips(group.chips)}`),
+  ].join(" | ");
   console.log(`  ${usage.accounts.length} accounts, in use order; sidebar: ${sidebar}`);
   for (const account of usage.accounts) printAccount(account);
 }

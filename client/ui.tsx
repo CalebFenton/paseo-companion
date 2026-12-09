@@ -47,7 +47,7 @@ const TONE_WEIGHT: Record<Tone, "400" | "600"> = { ok: "400", warning: "600", da
  * Paseo's theme has no hue apart from its status colors; its accent is the same green as success.
  * Readable on light and dark surfaces alike.
  */
-const USE_FIRST_COLOR = "#3b82f6";
+export const USE_FIRST_COLOR = "#3b82f6";
 
 /** `USE_FIRST_COLOR` for quota to use before it resets unused, else the tone's color. Bold either way when it calls for action. */
 export function emphasis(theme: PluginTheme, tone: Tone, accent: boolean, ok: string) {
@@ -210,6 +210,47 @@ export function SectionHeading({ theme, icon, children }: { theme: PluginTheme; 
     <View style={s.label}>
       <Icon name={icon} size={14} color={theme.colors.foregroundMuted} />
       <Text style={s.muted}>{children}</Text>
+    </View>
+  );
+}
+
+const POPOVER_WIDTH = 380;
+
+/** The link at the foot of a popover to the screen holding the rest. */
+export interface PopoverLink {
+  label: string;
+  onPress: () => void;
+}
+
+/**
+ * Every popover and sheet: `header` pinned at the top, `children` scrolling when tall, then `open`
+ * pinned at the foot. Paseo 0.20 hands a popover a bare canvas it bounds, so the frame brings its
+ * own padding and shrinks to scroll within it; older apps, which phones may still run, wrap it in
+ * their own padded scroll view.
+ */
+export function PopoverFrame({
+  theme,
+  layout,
+  header,
+  open,
+  children,
+}: Pick<PluginHostProps, "theme" | "layout"> & { header: ReactNode; open: PopoverLink | null; children: ReactNode }) {
+  return (
+    <View style={{ flexShrink: 1, minHeight: 0, gap: 12, padding: 12, width: layout.compact ? undefined : POPOVER_WIDTH }}>
+      {header}
+      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
+        {children}
+      </ScrollView>
+      {open ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={open.onPress}
+          style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: layout.compact ? 44 : 24 }}
+        >
+          <Text style={{ ...styles(theme).muted, fontSize: 13 }}>{open.label}</Text>
+          <Icon name="ChevronRight" size={12} color={theme.colors.foregroundMuted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

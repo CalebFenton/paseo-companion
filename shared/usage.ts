@@ -59,10 +59,6 @@ const balanceSchema = z.object({
   remaining: z.number().nullable(),
 });
 
-/** How a login is told apart at a glance beside its vendor's logo: a glyph in a color, "◆" in pink. */
-const avatarSchema = z.object({ symbol: z.string(), color: z.string() });
-export type Avatar = z.infer<typeof avatarSchema>;
-
 const accountSchema = z.object({
   /** Stable across profiles and token rotation; also the Usage-screen account key. */
   id: z.string(),
@@ -70,7 +66,8 @@ const accountSchema = z.object({
   provider: z.string(),
   /** "Claude", "Codex": the brand whose logo marks the account. */
   vendor: z.string(),
-  avatar: avatarSchema,
+  /** Tells apart a vendor's logins, at most 10 characters: "tek", "proton"; null for a vendor's only login, whose logo says which it is. */
+  short: z.string().nullable(),
   /** "Claude · me@example.com", for pills and lists. */
   title: z.string(),
   /** Card heading: the vendor, with the organization when there is one. */
@@ -129,9 +126,9 @@ export function resetsText(resets: AccountView["resets"], expiry?: (at: number) 
 }
 
 /**
- * A composer pill: the account an agent's session draws from, by its avatar's glyph, and its fullest
- * weekly limit's `windowState`, then each limit stopping the session's model now: "◆ 57% ↑",
- * "★ 40% · 5h full".
+ * A composer pill: the account an agent's session draws from, by its short name where its vendor has
+ * several logins, and its fullest weekly limit's state, then each limit stopping the session's model
+ * now: "tek 57% ↑", "40% · 5h full".
  */
 const pillSchema = summarySchema.extend({
   accountId: z.string(),
@@ -141,6 +138,51 @@ const pillSchema = summarySchema.extend({
    */
   others: z.array(summarySchema.extend({ accountId: z.string() })),
 });
+
+/** What the footer says when it has no logins to show. */
+export const UNREADABLE = "⚠ can't read usage";
+
+/** A login in the sidebar footer: its logo (or `short`), then `text` in its tone. */
+const chipSchema = toneAndAccentSchema.extend({
+  accountId: z.string(),
+  vendor: z.string(),
+  short: z.string().nullable(),
+  /** The fullest weekly limit's state with the time left where it decides what to do: "97% ↑", "9% ↓23h", "full 3h", "no data". */
+  text: z.string(),
+  /** Everything the chip says, for screen readers: "Claude · me@example.org: 91% resets unused in 23h". */
+  detail: z.string(),
+});
+export type Chip = z.infer<typeof chipSchema>;
+
+const sidebarSchema = z.object({
+  /**
+   * The Usage row: one chip per vendor with a single login, by vendor name, so each keeps its place;
+   * the first multi-login vendor's chips instead when there are no single-login vendors.
+   */
+  usage: z.object({
+    chips: z.array(chipSchema),
+    /** Instead of chips: "no logins"; `UNREADABLE` when every read failed; the lead vendor's "all full · back 3h". */
+    note: summarySchema.nullable(),
+    detail: z.string(),
+  }),
+  /**
+   * A row per vendor with several logins, by vendor name, less one the Usage row took. Its logins
+   * with quota about to reset unused first, then by room left; full ones last. `note` stands for all
+   * the chips when none has room: "all full · back 3h".
+   */
+  groups: z.array(z.object({ vendor: z.string(), chips: z.array(chipSchema), note: summarySchema.nullable(), detail: z.string() })),
+  /** Reads that failed while others worked, worded for the ⚠'s accessible label; null when none did. */
+  partial: z.string().nullable(),
+  /**
+   * The phone's one statement: a login whose quota resets unused soon, "proton 91% unused · 23h";
+   * else the next login of the vendor with the most, after "next"; else "all full · back 3h".
+   * Null without logins.
+   */
+  compact: summarySchema.extend({ prefix: z.string().nullable(), vendor: z.string().nullable(), detail: z.string() }).nullable(),
+  /** The values' popover: each multi-login vendor's logins in use order, then the other vendors' logins, by account id. */
+  peek: z.object({ groups: z.array(z.object({ vendor: z.string(), accountIds: z.array(z.string()) })), others: z.array(z.string()) }),
+});
+export type SidebarView = z.infer<typeof sidebarSchema>;
 
 export const agentRefSchema = z.object({
   agentId: z.string(),
@@ -156,11 +198,7 @@ export type AgentRef = z.infer<typeof agentRefSchema>;
 const usageViewSchema = z.object({
   /** In the order to use them, so no quota resets unused: about to reset unused, on track, running out early, full; each by its next deadline. */
   accounts: z.array(accountSchema),
-  /**
-   * What the sidebar row says: a login about to let quota reset unused, and how much and when,
-   * "70% unused · 2h"; null when none is, and the row draws each account's weekly use instead.
-   */
-  overview: z.object({ accountId: z.string(), text: z.string() }).nullable(),
+  sidebar: sidebarSchema,
   /** By agent id, for agents whose account is known: omp's by its pins, others' by their provider's sole sign-in. */
   pills: z.record(z.string(), pillSchema),
   /** Epoch milliseconds of the oldest report shown. */

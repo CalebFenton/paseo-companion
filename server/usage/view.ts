@@ -1,11 +1,12 @@
-import { countdown, DAY_MS, percent, usd } from "../../shared/format";
+import { countdown, DAY_MS, usd } from "../../shared/format";
 import { worstTone } from "../../shared/tone";
-import { type AccountView, type AgentRef, type Avatar, type Summary, type UsageView, windowState } from "../../shared/usage";
+import { type AccountView, type AgentRef, type Summary, type UsageView, windowState } from "../../shared/usage";
 import { type Account, type Balance, type ProfileUsage, readAccounts, type Window } from "./accounts";
 import { bindAgents, type DaemonEnv, type PinLookup } from "./agents";
 import { runsOutAt } from "./pace";
 import { readPaseoAccounts } from "./paseo";
-import { avatars, FALLBACK_AVATAR } from "./avatars";
+import { buildSidebar } from "./sidebar";
+import { shortNames } from "./short-names";
 import { accountOutlook, byUseOrder, outlookOf, redeemable, resetScope, weeklyWindows } from "./weekly";
 
 export interface UsageInput {
@@ -111,31 +112,21 @@ function fullestWeekly(account: Account): Window | undefined {
 }
 
 /** A composer pill's text: see `pillSchema`. */
-function pillSummary(account: Account, symbol: string, model: string | null, now: number): Summary {
+function pillSummary(account: Account, short: string | null, model: string | null, now: number): Summary {
   const { tone, accent } = summarize(account, model, now);
-  if (account.problem !== null) return { text: `${symbol} no usage data`, tone, accent };
   const fullest = fullestWeekly(account);
   const [balance] = account.balances;
-  let head = symbol;
-  if (fullest) head = `${symbol} ${timedState(fullest, now)}`;
-  else if (balance) head = `${symbol} ${balanceText(balance)}`;
+  let head = "no usage data";
+  if (account.problem === null && fullest) head = timedState(fullest, now);
+  else if (account.problem === null) head = balance ? balanceText(balance) : "no limits";
   const stopping = blockingWindows(account, model).map((window) => timedLimit(window, now));
-  return { text: [head, ...stopping].join(" · "), tone, accent };
+  return { text: [short === null ? head : `${short} ${head}`, ...stopping].join(" · "), tone, accent };
 }
 
-/**
- * The sidebar row's one alarm: the first account, in use order, whose weekly quota resets soon
- * with much unused, and how much and when: "70% unused · 2h". Everything else waits on the screen.
- */
-function overview(accounts: readonly Account[], now: number): UsageView["overview"] {
-  for (const account of accounts) {
-    const window = weeklyWindows(account).find((candidate) => outlookOf(candidate, now) === "unused");
-    if (window !== undefined && window.resetsAt !== null) {
-      const left = countdown(window.resetsAt - now, { largest: true });
-      return { accountId: account.id, text: `${percent(100 - window.usedPct)} unused · ${left}` };
-    }
-  }
-  return null;
+/** Short names for each vendor's logins, by account id, where a vendor has several. */
+function shortsOf(accounts: readonly Account[]): Map<string, string> {
+  const byVendor = Map.groupBy(accounts, (account) => account.vendor);
+  return new Map([...byVendor.values()].flatMap((logins) => (logins.length > 1 ? [...shortNames(logins)] : [])));
 }
 
 /** The same vendor's login, wherever it was read. */
@@ -163,7 +154,7 @@ function mergeAccounts(omp: readonly Account[], paseo: readonly Account[]): Acco
 }
 
 /** One account as the client shows it: its limits worded and judged as of `now`. */
-function accountView(account: Account, avatar: Avatar, now: number): AccountView {
+function accountView(account: Account, short: string | null, now: number): AccountView {
   const { id, provider, vendor, label, organization, plan, profiles, fetchedAt, problem } = account;
   const weekly = weeklyWindows(account);
   const stopping = blockingWindows(account, null);
@@ -173,7 +164,7 @@ function accountView(account: Account, avatar: Avatar, now: number): AccountView
     id,
     provider,
     vendor,
-    avatar,
+    short,
     label,
     organization,
     plan,
@@ -223,8 +214,8 @@ export function buildUsageView(input: UsageInput): UsageView {
       windows: account.windows.map((window) => ({ ...window, runsOutAt: runsOutAt(window, account.fetchedAt, now) })),
     }))
     .toSorted(byUseOrder(now));
-  const avatarOf = avatars(accounts.map(({ id }) => id));
-  const views = accounts.map((account) => accountView(account, avatarOf.get(account.id) ?? FALLBACK_AVATAR, now));
+  const shorts = shortsOf(accounts);
+  const views = accounts.map((account) => accountView(account, shorts.get(account.id) ?? null, now));
   const bound = bindAgents(input, read.logins);
   const pills: UsageView["pills"] = {};
   for (const ref of input.agents) {
@@ -239,8 +230,7 @@ export function buildUsageView(input: UsageInput): UsageView {
           other.provider === account.provider && other.id !== account.id && other.profiles.length > 0 && hasRoom(other, ref.model, now),
       )
       .map((other) => ({ accountId: other.id, ...summarize(other, ref.model, now) }));
-    const symbol = (avatarOf.get(account.id) ?? FALLBACK_AVATAR).symbol;
-    pills[ref.agentId] = { accountId: account.id, ...pillSummary(account, symbol, ref.model, now), others };
+    pills[ref.agentId] = { accountId: account.id, ...pillSummary(account, shorts.get(account.id) ?? null, ref.model, now), others };
   }
   const fetched = accounts.flatMap((account) => (account.fetchedAt === null ? [] : [account.fetchedAt]));
   const errors = [
@@ -249,7 +239,7 @@ export function buildUsageView(input: UsageInput): UsageView {
   ];
   return {
     accounts: views,
-    overview: overview(accounts, now),
+    sidebar: buildSidebar(views, errors, now),
     pills,
     fetchedAt: fetched.length > 0 ? Math.min(...fetched) : null,
     errors,

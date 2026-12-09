@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { RANGES } from "../../shared/system";
+import { NO_ALERTS, nextAlerts } from "./alerts";
 import { createHistory, type Row, rowSchema } from "./history";
 import { pointOf } from "./charts";
 import { parseMounts } from "./mounts";
@@ -94,7 +95,8 @@ function record() {
     workspaces: input.processes.workspaces,
     home: input.processes.home,
   };
-  return { closed, base: { host: input.host, latest, history, filesystems, processes, now: input.now, error: null } };
+  const alerts = nextAlerts(NO_ALERTS, { latest, filesystems, now: input.now });
+  return { closed, base: { host: input.host, latest, history, filesystems, processes, now: input.now, error: null, alerts } };
 }
 
 /** The minutes the recorded reads close, and the view of each recorded request. */
@@ -162,6 +164,7 @@ it("counts used space as df does: of the space users can fill, root's reserve le
     request: null,
     now: 0,
     error: null,
+    alerts: NO_ALERTS,
   });
   expect(view.filesystems.map(({ value, fraction }) => ({ value, fraction }))).toStrictEqual([{ value: "78%", fraction: 0.778 }]);
 });

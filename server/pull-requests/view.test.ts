@@ -40,6 +40,7 @@ const pullRequest = (number: number, fields: Partial<PullRequest> = {}): PullReq
   author: { __typename: "User", login: "me" },
   viewerLatestReview: null,
   viewerLatestReviewRequest: null,
+  reviewRequested: { nodes: [] },
   timelineItems: { nodes: [] },
   commits: { nodes: [] },
   reviewRequests: { nodes: [] },
@@ -136,7 +137,10 @@ describe("attention", () => {
       ["approved", [["waiting on required checks or reviews · #3", "approved"]]],
       ["waiting", [["approved · #1", "approved"]]],
     ]);
-    expect(view.ready).toBe(1);
+    expect(view.groups.map(({ id, segments }) => [id, segments.map(({ label }) => label)])).toStrictEqual([
+      ["mine", ["1 ready to merge", "1 approved but can't merge yet"]],
+    ]);
+    expect(view.compact).toStrictEqual([{ text: "2 mine", tone: "warning" }]);
   });
 
   it("folds bots' review requests and sets others' approved ones apart from what needs the viewer", () => {
@@ -168,7 +172,7 @@ describe("attention", () => {
       },
       null,
     ]);
-    expect(view.needing).toBe(3);
+    expect(view.groups.map(({ id, segments }) => [id, segments.map(({ label }) => label)])).toStrictEqual([["theirs", ["3 to review"]]]);
     expect(view.summary).toBe("3 pull requests need you · 1 approved without you");
   });
 

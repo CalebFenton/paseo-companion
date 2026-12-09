@@ -4,7 +4,6 @@ import { z } from "zod";
 import { DAY_MS, HOUR_MS } from "../../shared/format";
 import { agentRefSchema } from "../../shared/usage";
 import type { ProfileUsage } from "./accounts";
-import { avatars } from "./avatars";
 import { buildUsageView } from "./view";
 
 /** omp outputs per profile, Paseo's own usage sources, omp's session pins as `identity_key` by cache key, and Paseo's config and agents. */
@@ -64,8 +63,8 @@ const READS = {
   fine: report("fine@example.com", 20, 3 * DAY_MS),
 };
 
-/** What the sidebar row says for these reads: the alarmed login and the sentence, else "strip". */
-function sidebarOf(reads: (keyof typeof READS)[]) {
+/** The phone's sidebar statement for these reads. */
+function compactOf(reads: (keyof typeof READS)[]) {
   const profiles: ProfileUsage[] = [
     {
       profile: "default",
@@ -73,22 +72,13 @@ function sidebarOf(reads: (keyof typeof READS)[]) {
       error: null,
     },
   ];
-  const view = buildUsageView({ profiles, providers: undefined, env: {}, agents: [], now, pinnedIdentity: () => null });
-  if (view.overview === null) return "strip";
-  const { accountId, text } = view.overview;
-  return `${view.accounts.find((account) => account.id === accountId)?.label}: ${text}`;
+  const { compact } = buildUsageView({ profiles, providers: undefined, env: {}, agents: [], now, pinnedIdentity: () => null }).sidebar;
+  return compact && [compact.prefix, compact.text].filter((part) => part !== null).join(" ");
 }
 
-it("raises the sidebar row only for quota about to reset unused, soonest first; anything else leaves the strip", () => {
-  expect(sidebarOf(["fine", "later", "redeem", "unused"])).toBe("wasting@example.com: 70% unused · 12h");
-  expect(sidebarOf(["fine", "later", "redeem"])).toBe("later@example.com: 60% unused · 20h");
-  expect(sidebarOf(["fine", "redeem"])).toBe("strip");
-});
-
-it("keeps each login's glyph whatever order the logins arrive in, and gives 16 logins 16 glyphs", () => {
-  const ids = Array.from({ length: 16 }, (_, index) => `login-${index}`);
-  const forward = avatars(ids);
-  const backward = avatars(ids.toReversed());
-  expect(ids.map((id) => backward.get(id))).toStrictEqual(ids.map((id) => forward.get(id)));
-  expect(new Set(ids.map((id) => forward.get(id)?.symbol)).size).toBe(16);
+it("words the phone's sidebar as the soonest quota to reset unused, else the next login with room, else when one is back", () => {
+  expect(compactOf(["fine", "later", "redeem", "unused"])).toBe("wasting 70% unused · 12h");
+  expect(compactOf(["fine", "later", "redeem"])).toBe("later 60% unused · 20h");
+  expect(compactOf(["fine", "redeem"])).toBe("next fine 20%");
+  expect(compactOf(["redeem"])).toBe("all full · back 3d");
 });

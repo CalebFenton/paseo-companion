@@ -1,13 +1,14 @@
 import { ago, DAY_MS, HOUR_MS, joinParts, MINUTE_MS } from "../../shared/format";
-import type { FilesystemView, ProcessView, Range, SystemView } from "../../shared/system";
+import type { Chart, FilesystemView, ProcessView, Range, SystemAlert, SystemView } from "../../shared/system";
 import { worstTone } from "../../shared/tone";
 import { activeWorkspaces, workspaceEntrySchema } from "../workspaces";
+import { type AlertState, describeAlerts, FULL_LEVELS, filesystemUse } from "./alerts";
 import { bucket, buildCharts, CPU_LEVELS, MEMORY_LEVELS } from "./charts";
 import type { History, Row } from "./history";
 import type { Filesystem } from "./mounts";
 import type { TopProcess } from "./processes";
 import type { Sample } from "./proc";
-import { bytes, formatPercent, fraction, type Levels, toneOf, twoFigures } from "./readings";
+import { bytes, formatPercent, fraction, toneOf, twoFigures } from "./readings";
 
 const RANGE_MS: Record<Range, number> = {
   "30m": 30 * MINUTE_MS,
@@ -17,7 +18,6 @@ const RANGE_MS: Record<Range, number> = {
   "7d": 7 * DAY_MS,
 };
 
-const FULL_LEVELS: Levels = [85, 95];
 /** Several refreshes missed: its statfs, or too many others', is stuck on a network mount. */
 const FILESYSTEM_STALE_MS = MINUTE_MS;
 
@@ -35,19 +35,15 @@ function sparkline(rows: Row[], id: string, now: number): string {
     .join("");
 }
 
-function describeFilesystem({ path, type, at, stats }: Filesystem, now: number): FilesystemView {
-  const { bsize, blocks, bfree, bavail, files, ffree } = stats;
-  const used = (blocks - bfree) * bsize;
-  const available = bavail * bsize;
-  // As df counts it: blocks reserved for root are neither used nor free.
-  const usedPct = used + available > 0 ? (used / (used + available)) * 100 : 0;
-  const inodesPct = files > 0 ? ((files - ffree) / files) * 100 : 0;
+function describeFilesystem(filesystem: Filesystem, now: number): FilesystemView {
+  const { path, type, at } = filesystem;
+  const { usedPct, inodesPct, available, total } = filesystemUse(filesystem.stats);
   return {
     path,
     value: formatPercent(usedPct),
     fraction: fraction(usedPct, 100),
     detail: joinParts([
-      `${bytes(available)} free of ${bytes(blocks * bsize)}`,
+      `${bytes(available)} free of ${bytes(total)}`,
       type,
       inodesPct >= FULL_LEVELS[0] ? `inodes ${formatPercent(inodesPct)}` : null,
       now - at > FILESYSTEM_STALE_MS ? `last read ${ago(now - at)}` : null,
@@ -99,6 +95,43 @@ function describeProcesses(processes: ProcessesInput | "measuring"): NonNullable
   return { detail: `CPU as % of one core, over the last ${Math.round(seconds)} s`, rows };
 }
 
+/**
+ * The sidebar's readings: cpu over the last minute, then memory unless load is worse (pressure has
+ * its own charts on the System screen, and the row fits two readings beside its label). A narrow row
+ * drops the sparkline and shows the worst alert in place of the second reading.
+ */
+function describeHeadlines({
+  latest,
+  charts,
+  recent,
+  now,
+  alerts,
+}: {
+  latest: Sample;
+  charts: Chart[];
+  recent: Row[];
+  now: number;
+  alerts: SystemAlert[];
+}): Pick<SystemView, "headline" | "compactHeadline" | "summary"> {
+  const cpuMinute = bucket(recent, "cpu", { from: now - MINUTE_MS, span: MINUTE_MS, count: 1 })[0]?.average ?? latest.cpu.busy;
+  const cpu = { text: `cpu ${formatPercent(cpuMinute)}`, tone: toneOf(cpuMinute, CPU_LEVELS) };
+  const memory = { text: `mem ${formatPercent(latest.memory.usedPct)}`, tone: toneOf(latest.memory.usedPct, MEMORY_LEVELS) };
+  const load = { text: `load ${twoFigures(latest.load.one)}`, tone: charts.find(({ id }) => id === "load")?.tone ?? "ok" };
+  const second = worstTone([memory.tone, load.tone]) === memory.tone ? memory : load;
+  const [worst] = alerts;
+  return {
+    headline: [
+      { ...cpu, text: ["cpu", sparkline(recent, "cpu", now), formatPercent(cpuMinute)].filter((part) => part !== "").join(" ") },
+      second,
+    ],
+    compactHeadline: [
+      { ...cpu, kind: null },
+      worst ? { text: worst.short, tone: worst.tone, kind: worst.kind } : { ...second, kind: null },
+    ],
+    summary: `${cpu.text} over the last minute, ${second.text}`,
+  };
+}
+
 export interface SystemInput {
   host: string;
   /** The latest sample; null before the second read. */
@@ -110,12 +143,15 @@ export interface SystemInput {
   request: { range: Range; bars: number } | null;
   now: number;
   error: string | null;
+  /** What is alerting, as `nextAlerts` last left it. */
+  alerts: AlertState;
 }
 
 /** The latest sample worded for display, with bars over the requested range. */
-export function buildSystemView({ host, latest, history, filesystems, processes, request, now, error }: SystemInput): SystemView {
-  const filesystemViews = filesystems
-    .filter(({ stats }) => stats.blocks > 0)
+export function buildSystemView({ host, latest, history, filesystems, processes, request, now, error, alerts }: SystemInput): SystemView {
+  const measured = filesystems.filter(({ stats }) => stats.blocks > 0);
+  const alertViews = describeAlerts(alerts, { latest, filesystems: measured });
+  const filesystemViews = measured
     .map((filesystem) => describeFilesystem(filesystem, now))
     .toSorted((first, second) => first.path.localeCompare(second.path));
   const processesView = request === null || processes === null ? null : describeProcesses(processes);
@@ -124,6 +160,9 @@ export function buildSystemView({ host, latest, history, filesystems, processes,
       host,
       sampledAt: null,
       headline: null,
+      compactHeadline: null,
+      summary: null,
+      alerts: alertViews,
       charts: [],
       cores: null,
       filesystems: filesystemViews,
@@ -135,24 +174,13 @@ export function buildSystemView({ host, latest, history, filesystems, processes,
   const rows = request ? history.rows(now - span, now) : [];
   const charts = buildCharts(latest, rows, request && { from: now - span, span, count: request.bars });
   const recent = history.rows(now - SPARK_MINUTES * MINUTE_MS, now);
-  const cpuMinute = bucket(recent, "cpu", { from: now - MINUTE_MS, span: MINUTE_MS, count: 1 })[0]?.average ?? latest.cpu.busy;
   const [cpuWarning] = CPU_LEVELS;
   const coreShares = latest.cores.map((busy) => fraction(busy, 100));
-  const memory = { text: `mem ${formatPercent(latest.memory.usedPct)}`, tone: toneOf(latest.memory.usedPct, MEMORY_LEVELS) };
-  const loadTone = charts.find(({ id }) => id === "load")?.tone ?? "ok";
-  const load = { text: `load ${twoFigures(latest.load.one)}`, tone: loadTone };
   return {
     host,
     sampledAt: latest.at,
-    // Pressure has its own charts on the System screen. The sidebar row fits two readings beside its
-    // label, so the second is memory unless load is worse.
-    headline: [
-      {
-        text: ["cpu", sparkline(recent, "cpu", now), formatPercent(cpuMinute)].filter((part) => part !== "").join(" "),
-        tone: toneOf(cpuMinute, CPU_LEVELS),
-      },
-      worstTone([memory.tone, load.tone]) === memory.tone ? memory : load,
-    ],
+    ...describeHeadlines({ latest, charts, recent, now, alerts: alertViews }),
+    alerts: alertViews,
     charts,
     cores: request
       ? {

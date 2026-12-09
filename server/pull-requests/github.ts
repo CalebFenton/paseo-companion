@@ -61,6 +61,7 @@ fragment Summary on PullRequest {${nativeStacks ? NATIVE_STACK_FIELDS : ""}
   author { __typename login }
   viewerLatestReview { state submittedAt commit { oid } }
   viewerLatestReviewRequest { id }
+  reviewRequested: timelineItems(last: 1, itemTypes: [REVIEW_REQUESTED_EVENT]) { nodes { ... on ReviewRequestedEvent { createdAt } } }
   timelineItems(last: 50, itemTypes: [HEAD_REF_FORCE_PUSHED_EVENT, PULL_REQUEST_REVIEW, ISSUE_COMMENT]) {
     nodes {
       __typename
@@ -173,6 +174,8 @@ const summarySchema = z.object({
     .object({ state: z.string(), submittedAt: z.string().nullable(), commit: z.object({ oid: z.string() }).nullable() })
     .nullable(),
   viewerLatestReviewRequest: z.object({ id: z.string() }).nullable(),
+  /** The latest review request, of anyone: when a review was last asked for. */
+  reviewRequested: z.object({ nodes: z.array(z.object({ createdAt: z.string() })) }),
   timelineItems: z.object({ nodes: z.array(timelineItemSchema) }),
 });
 export type PullRequestSummary = z.infer<typeof summarySchema>;

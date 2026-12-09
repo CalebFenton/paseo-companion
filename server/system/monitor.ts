@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { DAY_MS } from "../../shared/format";
 import { PLUGIN_ID } from "../../shared/plugin";
 import { SAMPLE_MS, type SystemRequest, type SystemView } from "../../shared/system";
+import { type AlertState, NO_ALERTS, nextAlerts } from "./alerts";
 import { pointOf } from "./charts";
 import { createFailures, unexpected } from "./failures";
 import { createFilesystemReader, FILESYSTEM_MS } from "./filesystems";
@@ -51,6 +52,7 @@ function readPortable(at: number): Counters {
     memory: { total: totalmem(), available: freemem(), swapTotal: 0, swapFree: 0 },
     load: { one, five, fifteen, running: null, blocked: null },
     pressure: null,
+    stallMinute: null,
     disks: null,
     interfaces: null,
   };
@@ -86,6 +88,8 @@ export function createSystemMonitor(sampled: () => void) {
   let history = createHistory([]);
   let previous: Counters | null = null;
   let latest: Sample | null = null;
+  /** Kept between samples, so alerts start and clear with hysteresis. */
+  let alerts: AlertState = NO_ALERTS;
   let sampling = false;
   const failures = createFailures();
   const { attempt } = failures;
@@ -105,6 +109,7 @@ export function createSystemMonitor(sampled: () => void) {
       previous = counters;
       if (!before) return;
       latest = measure(before, counters);
+      alerts = nextAlerts(alerts, { latest, filesystems: filesystems.list(), now: latest.at });
       const closed = history.add(latest.at, pointOf(latest));
       if (!closed) return;
       await attempt("history", async () => {
@@ -149,6 +154,7 @@ export function createSystemMonitor(sampled: () => void) {
         request,
         now: Date.now(),
         error: failures.message(),
+        alerts,
       });
     },
     stop: () => {

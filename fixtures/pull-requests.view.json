@@ -710,8 +710,89 @@
       }
     },
     "summary": "32 pull requests need you · 2 approved without you · 6 waiting on others · 23 workspaces with a pull request · Paseo is still reading 1 workspace",
-    "needing": 32,
-    "ready": 5,
+    "groups": [
+      {
+        "id": "mine",
+        "label": "My PRs",
+        "segments": [
+          {
+            "section": "merge",
+            "count": 5,
+            "tone": "success",
+            "label": "5 ready to merge"
+          },
+          {
+            "section": "approved",
+            "count": 3,
+            "tone": "warning",
+            "label": "3 approved but can't merge yet"
+          },
+          {
+            "section": "respond",
+            "count": 2,
+            "tone": "danger",
+            "label": "2 to respond to"
+          },
+          {
+            "section": "checks",
+            "count": 1,
+            "tone": "danger",
+            "label": "1 with failing checks"
+          },
+          {
+            "section": "stuck",
+            "count": 7,
+            "tone": "warning",
+            "label": "7 stuck"
+          }
+        ],
+        "note": null,
+        "partial": "some of your workspaces' pull requests",
+        "detail": "My PRs: 5 ready to merge, 3 approved but can't merge yet, 2 to respond to, 1 with failing checks, 7 stuck. Couldn't load some of your workspaces' pull requests."
+      },
+      {
+        "id": "theirs",
+        "label": "To review",
+        "segments": [
+          {
+            "section": "rereview",
+            "count": 2,
+            "tone": "info",
+            "label": "2 to re-review"
+          },
+          {
+            "section": "review",
+            "count": 12,
+            "tone": "info",
+            "label": "12 to review"
+          }
+        ],
+        "note": {
+          "text": "oldest 13d",
+          "tone": "warning"
+        },
+        "partial": "some review requests",
+        "detail": "To review: 2 to re-review, 12 to review, the oldest asked 13d ago. Couldn't load some review requests."
+      }
+    ],
+    "compact": [
+      {
+        "text": "18 mine",
+        "tone": "danger"
+      },
+      {
+        "text": " · ",
+        "tone": "muted"
+      },
+      {
+        "text": "14 to review",
+        "tone": "info"
+      },
+      {
+        "text": " ⚠",
+        "tone": "warning"
+      }
+    ],
     "error": {
       "message": "Couldn't load some review requests and some of your workspaces' pull requests. Trying again in a few minutes.",
       "detail": "Workspace pull requests: Could not resolve to a PullRequest with the number of 116.; Review requests: gh: unexpected end of JSON input"

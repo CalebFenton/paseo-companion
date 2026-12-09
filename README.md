@@ -14,13 +14,15 @@ The pictures show made-up accounts, pull requests, and hosts: the views the test
 
 ### Sidebar rows
 
-When a login's weekly quota is about to reset unused, the Usage row names it: its vendor, its glyph, how much is left, and when it resets.
+Pull requests split into the ones that are yours (ready to merge, approved but blocked, waiting for your reply, failing checks, stuck) and the ones waiting for your review, each counted under the icon its section uses on the screen. To review says how long the oldest review request has waited.
 
-![The plugin's sidebar rows, with Codex's quota about to reset unused](screenshots/sidebar-alert.png)
+Usage shows each vendor with one login by its logo and use, and gives a vendor with several logins its own row, naming each login by a short name and ordered by the room it has left. A login whose weekly quota is about to reset unused turns blue in its place. A disk filling up gets a row of its own under System.
 
-Otherwise the row shows one bar per login, filled to its weekly use, above that login's glyph.
+A row opens its screen; its values open the details over the screen you are on, as a sheet on phones.
 
-![The plugin's sidebar rows, with one bar per login](screenshots/sidebar-calm.png)
+![The plugin's sidebar rows, with Codex's quota about to reset unused and a disk filling up](screenshots/sidebar-alert.png)
+
+![The plugin's sidebar rows with nothing to act on](screenshots/sidebar-calm.png)
 
 ### Usage
 

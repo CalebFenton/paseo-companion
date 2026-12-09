@@ -3,11 +3,24 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { errorMessage } from "../shared/format";
-import type { PullRequestRow } from "../shared/pull-requests";
+import type { PullRequestRow, PullRequestSectionId } from "../shared/pull-requests";
 import type { PullRequestsStore } from "./pull-requests-store";
 import { styles } from "./ui";
 
-export const APPROVAL_ICONS: Record<NonNullable<PullRequestRow["approval"]>, { icon: string; label: string }> = {
+/** Lucide icons by section id. */
+export const SECTION_ICONS: Record<PullRequestSectionId, string> = {
+  respond: "MessageSquare",
+  checks: "CircleX",
+  stuck: "CircleAlert",
+  rereview: "GitPullRequestArrow",
+  review: "Eye",
+  merge: "GitMerge",
+  approved: "Check",
+  optional: "CheckCheck",
+  waiting: "Hourglass",
+};
+
+const APPROVAL_ICONS: Record<NonNullable<PullRequestRow["approval"]>, { icon: string; label: string }> = {
   approved: { icon: "CircleCheck", label: "Approved" },
   ready: { icon: "PartyPopper", label: "Approved and ready to merge" },
 };

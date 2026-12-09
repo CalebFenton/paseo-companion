@@ -52,9 +52,17 @@ const systemRanges = z
   .parse(fixture("system.input.json")).views;
 
 /** The views a picture shows: the fixtures', without the read failures the tests put in them, so the screens show their normal state. */
+const recordedUsage = z.object({ view: usageFeed.event }).parse(fixture("usage.view.json")).view;
 const fixtures = {
-  usage: { ...z.object({ view: usageFeed.event }).parse(fixture("usage.view.json")).view, errors: [] },
-  pullRequests: { ...recordedPullRequests, view: recordedPullRequests.view && { ...recordedPullRequests.view, error: null } },
+  usage: { ...recordedUsage, errors: [], sidebar: { ...recordedUsage.sidebar, partial: null } },
+  pullRequests: {
+    ...recordedPullRequests,
+    view: recordedPullRequests.view && {
+      ...recordedPullRequests.view,
+      error: null,
+      groups: recordedPullRequests.view.groups.map((group) => ({ ...group, partial: null })),
+    },
+  },
   system: z.object({ views: z.tuple([systemFeed.event, systemFeed.event]) }).parse(fixture("system.view.json")).views,
 };
 type Views = typeof fixtures;
@@ -159,9 +167,12 @@ async function openPaseo(page: Page, now: number, views: Views): Promise<void> {
   await page.getByText("Allow", { exact: true }).click();
 }
 
-/** Paseo's footer row for one of this plugin's screens: `pull-requests`, `usage`, or `system`. */
-function footerRow(page: Page, screen: string) {
-  return page.getByTestId(`plugin-sidebar-footer-${PLUGIN_ID}-${screen}`);
+/**
+ * The rows of this plugin's footer item for `screen` (`pull-requests`, `usage`, or `system`): the
+ * item's test id, suffixed with the row's id when the item shows several.
+ */
+function footerRows(page: Page, screen: string) {
+  return page.locator(`[data-testid^="plugin-sidebar-footer-${PLUGIN_ID}-${screen}"]`);
 }
 
 async function box(locator: Locator) {
@@ -173,8 +184,8 @@ async function box(locator: Locator) {
 /** The plugin's three footer rows only: Paseo's own row above them shows the machine's real accounts. */
 async function shootFooter(page: Page, file: string): Promise<void> {
   const sidebar = await box(page.getByTestId("sidebar-footer"));
-  const top = (await box(footerRow(page, "pull-requests"))).y - 8;
-  const system = await box(footerRow(page, "system"));
+  const top = (await box(footerRows(page, "pull-requests").first())).y - 8;
+  const system = await box(footerRows(page, "system").last());
   await page.screenshot({
     path: join(OUT, file),
     clip: { x: 0, y: top, width: sidebar.width, height: system.y + system.height + 8 - top },
@@ -183,7 +194,7 @@ async function shootFooter(page: Page, file: string): Promise<void> {
 
 /** Opens the screen behind the footer row `screen` and waits for `text` to show on it. */
 async function openScreen(page: Page, screen: string, text: string): Promise<void> {
-  await footerRow(page, screen).click();
+  await footerRows(page, screen).first().click();
   await page.getByText(text, { exact: true }).first().waitFor();
 }
 
@@ -204,7 +215,7 @@ async function shoot(now: number, views: Views, take: (page: Page) => Promise<vo
   try {
     const page = await context.newPage();
     await openPaseo(page, now, views);
-    await footerRow(page, "system").waitFor();
+    await footerRows(page, "system").first().waitFor();
     await take(page);
   } finally {
     await context.close();
@@ -215,14 +226,35 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 try {
   const usageNow = recordedAt.parse(fixture("usage.input.json")).now;
+  const useFirst = fixtures.usage.sidebar.usage.chips.find(({ accent }) => accent);
   await shoot(usageNow, fixtures, async (page) => {
-    await page.getByText(fixtures.usage.overview?.text ?? "", { exact: true }).waitFor();
+    await page
+      .getByText(useFirst?.text ?? "", { exact: true })
+      .first()
+      .waitFor();
     await shootFooter(page, "sidebar-alert.png");
     await openScreen(page, "usage", fixtures.usage.accounts[0]?.label ?? "");
     await shootScreen(page, "usage");
   });
-  // With no quota about to reset unused, the Usage row shows each login's week instead.
-  await shoot(usageNow, { ...fixtures, usage: { ...fixtures.usage, overview: null } }, async (page) => {
+  // Nothing to act on: no quota about to reset unused, and no disk filling up.
+  const calm = (chips: typeof fixtures.usage.sidebar.usage.chips) => chips.map((chip) => ({ ...chip, accent: false }));
+  const { sidebar } = fixtures.usage;
+  const calmViews = {
+    ...fixtures,
+    usage: {
+      ...fixtures.usage,
+      sidebar: {
+        ...sidebar,
+        usage: { ...sidebar.usage, chips: calm(sidebar.usage.chips) },
+        groups: sidebar.groups.map((group) => ({ ...group, chips: calm(group.chips) })),
+      },
+    },
+    system: [
+      { ...fixtures.system[0], alerts: [] },
+      { ...fixtures.system[1], alerts: [] },
+    ] satisfies typeof fixtures.system,
+  };
+  await shoot(usageNow, calmViews, async (page) => {
     await page.waitForTimeout(1_500);
     await shootFooter(page, "sidebar-calm.png");
   });

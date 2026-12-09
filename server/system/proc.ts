@@ -28,6 +28,8 @@ export interface Counters {
   load: { one: number; five: number; fifteen: number; running: number | null; blocked: number | null };
   /** Microseconds stalled since boot. */
   pressure: { cpu: number; memory: number; memoryFull: number; io: number; ioFull: number } | null;
+  /** The kernel's own averages over the last 60 s, in percent; null where `pressure` is. */
+  stallMinute: { memory: number; memoryFull: number; io: number; ioFull: number } | null;
   /** Bytes moved since boot, by device or interface; null where the platform has no such file. */
   disks: Record<string, { read: number; written: number }> | null;
   interfaces: Record<string, { received: number; sent: number }> | null;
@@ -44,6 +46,7 @@ export interface Sample {
   load: Counters["load"] & { cores: number };
   /** Percent of the interval some (or, `…Full`, all) runnable tasks stalled on the resource. */
   pressure: Counters["pressure"];
+  stallMinute: Counters["stallMinute"];
   /** Bytes per second. */
   disk: { read: number; written: number } | null;
   network: { received: number; sent: number } | null;
@@ -83,6 +86,13 @@ export function jiffies({ user, system, iowait, steal, idle }: CpuTimes): number
 function stallTotal(text: string, kind: "some" | "full"): number {
   const match = new RegExp(`^${kind} .*total=(\\d+)`, "m").exec(text);
   if (!match?.[1]) throw new Error(`No "${kind}" line in pressure file`);
+  return Number(match[1]);
+}
+
+/** "some avg10=0.42 avg60=0.69 …" → 0.69, for the line starting with `kind`. */
+function stallMinute(text: string, kind: "some" | "full"): number {
+  const match = new RegExp(`^${kind} .*avg60=([\\d.]+)`, "m").exec(text);
+  if (!match?.[1]) throw new Error(`No "${kind}" avg60 in pressure file`);
   return Number(match[1]);
 }
 
@@ -138,6 +148,12 @@ export function parseProc(files: ProcFiles, at: number): Counters {
       memoryFull: stallTotal(files.pressure.memory, "full"),
       io: stallTotal(files.pressure.io, "some"),
       ioFull: stallTotal(files.pressure.io, "full"),
+    },
+    stallMinute: files.pressure && {
+      memory: stallMinute(files.pressure.memory, "some"),
+      memoryFull: stallMinute(files.pressure.memory, "full"),
+      io: stallMinute(files.pressure.io, "some"),
+      ioFull: stallMinute(files.pressure.io, "full"),
     },
     disks: parseDiskstats(files.diskstats),
     interfaces: parseNetDev(files.netDev),
@@ -203,6 +219,7 @@ export function measure(before: Counters, after: Counters): Sample {
       io: stalled("io"),
       ioFull: stalled("ioFull"),
     },
+    stallMinute: after.stallMinute,
     disk:
       before.disks && after.disks
         ? { read: rate(before.disks, after.disks, "read", seconds), written: rate(before.disks, after.disks, "written", seconds) }
