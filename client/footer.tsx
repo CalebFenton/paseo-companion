@@ -151,14 +151,19 @@ export function FitValues({
   const left = count === null ? 0 : values.length - count;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: VALUE_GAP }}>
-      <View aria-hidden style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}>
-        <View style={{ width: 1000, flexDirection: "row", alignItems: "flex-start" }}>
-          {values.map(({ key, node }) => (
-            <View key={key} onLayout={measure(key)} style={{ flexShrink: 0 }}>
-              {node}
-            </View>
-          ))}
-        </View>
+      {/* Measured as Paseo's own usage strip measures: a zero-size clipping box here left the System row empty on phones. */}
+      <View
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0, width: 10_000, opacity: 0 }}
+      >
+        {values.map(({ key, node }) => (
+          <View key={key} onLayout={measure(key)} style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center" }}>
+            {node}
+          </View>
+        ))}
       </View>
       {values
         .filter(({ key }) => kept.has(key))
