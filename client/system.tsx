@@ -3,6 +3,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { type FunctionComponent, type ReactNode, useEffect } from "react";
 import { Text, View } from "react-native";
 import { ago, countdown } from "../shared/format";
+import type { Tone } from "../shared/tone";
 import { type AlertKind, type ChartId, SAMPLE_MS, type SystemView } from "../shared/system";
 import { FitValues, FooterRows, type FooterRowSpec, FooterText, footerEmphasis, PeekButton } from "./footer";
 import { type LiveState, readFailure, useLiveState } from "./live-store";
@@ -72,8 +73,12 @@ function describeValues(view: SystemView, failure: string | null): string {
     .join(" · ");
 }
 
-/** The cpu reading, then the second, or the worst alert with its icon on a narrow row. */
+/**
+ * The cpu reading, then the second, or the worst alert with its icon on a narrow row. A reading
+ * that is fine reads green, as the row always has, so the host's health shows at a glance.
+ */
 function readingValues(view: SystemView, compact: boolean, theme: PluginSurfaceProps["theme"]) {
+  const fine = (tone: Tone) => (tone === "ok" ? { color: theme.colors.statusSuccess } : {});
   const readings = compact ? view.compactHeadline : view.headline?.map((reading) => ({ ...reading, kind: null }));
   return (readings ?? []).map(({ text, tone, kind }, index) => ({
     key: `reading-${index}`,
@@ -81,8 +86,8 @@ function readingValues(view: SystemView, compact: boolean, theme: PluginSurfaceP
       // Pulled back by half the gap between values, so the "·" sits midway between the readings.
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: index > 0 ? -4 : 0 }}>
         {index > 0 ? <FooterText theme={theme}>·</FooterText> : null}
-        {kind === null ? null : <Icon name={ALERT_ICONS[kind]} size={12} color={footerEmphasis(theme, tone).color} />}
-        <FooterText theme={theme} tone={tone}>
+        {kind === null ? null : <Icon name={ALERT_ICONS[kind]} size={12} color={fine(tone).color ?? footerEmphasis(theme, tone).color} />}
+        <FooterText theme={theme} tone={tone} {...fine(tone)}>
           {text}
         </FooterText>
       </View>
