@@ -1,4 +1,5 @@
-import type { PluginPopoverProps, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
+import type { PluginTheme } from "@getpaseo/plugin";
+import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import type { FunctionComponent, ReactNode } from "react";
 import { Text, View } from "react-native";
 import { countdown, joinParts } from "../shared/format";
@@ -34,12 +35,12 @@ function describeValues(view: SystemView, failure: string | null): string {
 }
 
 /** A reading that is fine reads green, as the row always has, so the host's health shows at a glance. */
-function readingColor(theme: PluginSurfaceProps["theme"], tone: Tone) {
+function readingColor(theme: PluginTheme, tone: Tone) {
   return tone === "ok" ? { color: theme.colors.statusSuccess } : {};
 }
 
 /** The cpu reading with its sparkline, then memory or load, each as a value the row fits. */
-function readingValues(readings: NonNullable<SystemView["headline"]>, theme: PluginSurfaceProps["theme"]) {
+function readingValues(readings: NonNullable<SystemView["headline"]>, theme: PluginTheme) {
   return readings.map(({ text, tone }, index) => ({
     key: `reading-${index}`,
     node: (
@@ -138,7 +139,7 @@ function alertRow(view: SystemView, item: PluginSidebarItemProps, peek: () => vo
 }
 
 /** A section of the popover: a caption, then its lines. */
-function PopoverSection({ theme, title, children }: { theme: PluginSurfaceProps["theme"]; title: string; children: ReactNode }) {
+function PopoverSection({ theme, title, children }: { theme: PluginTheme; title: string; children: ReactNode }) {
   const s = styles(theme);
   return (
     <View style={{ gap: 6 }}>
@@ -149,7 +150,7 @@ function PopoverSection({ theme, title, children }: { theme: PluginSurfaceProps[
 }
 
 /** The latest sample's alerts, filesystems, and cpu, memory, and load, then read failures and a way to the screen. */
-function PopoverSections({ view, failure, theme }: { view: SystemView; failure: string | null; theme: PluginSurfaceProps["theme"] }) {
+function PopoverSections({ view, failure, theme }: { view: SystemView; failure: string | null; theme: PluginTheme }) {
   const s = styles(theme);
   const readings = view.charts.filter(({ id }) => POPOVER_CHARTS.has(id));
   return (
