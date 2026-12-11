@@ -109,10 +109,10 @@ export const systemFeed = defineSubscription({
      */
     headline: z.array(readingSchema).nullable(),
     /**
-     * The headline for a narrow row: "cpu 43%" without its sparkline, then the worst alert's
-     * `short` in place of the second reading while one is up, with its kind for an icon.
+     * The headline for a phone's row: "cpu 43%" without its sparkline, then the worst alert's
+     * `short` in place of the second reading while one is up: "cpu 43% · /srv 94%".
      */
-    compactHeadline: z.array(readingSchema.extend({ kind: alertKindSchema.nullable() })).nullable(),
+    compactHeadline: z.array(readingSchema).nullable(),
     /** The headline as a sentence, for screen readers: "cpu 43% over the last minute, mem 32%". */
     summary: z.string().nullable(),
     /** Worst first. */

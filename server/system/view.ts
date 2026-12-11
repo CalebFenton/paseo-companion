@@ -124,10 +124,7 @@ function describeHeadlines({
       { ...cpu, text: ["cpu", sparkline(recent, "cpu", now), formatPercent(cpuMinute)].filter((part) => part !== "").join(" ") },
       second,
     ],
-    compactHeadline: [
-      { ...cpu, kind: null },
-      worst ? { text: worst.short, tone: worst.tone, kind: worst.kind } : { ...second, kind: null },
-    ],
+    compactHeadline: [cpu, worst ? { text: worst.short, tone: worst.tone } : second],
     summary: `${cpu.text} over the last minute, ${second.text}`,
   };
 }

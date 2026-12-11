@@ -31,13 +31,11 @@
       "compactHeadline": [
         {
           "text": "cpu 92%",
-          "tone": "warning",
-          "kind": null
+          "tone": "warning"
         },
         {
           "text": "/ 85%",
-          "tone": "warning",
-          "kind": "filesystem"
+          "tone": "warning"
         }
       ],
       "summary": "cpu 92% over the last minute, mem 27%",
@@ -293,13 +291,11 @@
       "compactHeadline": [
         {
           "text": "cpu 92%",
-          "tone": "warning",
-          "kind": null
+          "tone": "warning"
         },
         {
           "text": "/ 85%",
-          "tone": "warning",
-          "kind": "filesystem"
+          "tone": "warning"
         }
       ],
       "summary": "cpu 92% over the last minute, mem 27%",

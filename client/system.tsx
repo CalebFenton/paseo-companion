@@ -73,13 +73,15 @@ function describeValues(view: SystemView, failure: string | null): string {
     .join(" · ");
 }
 
-/**
- * The cpu reading, then the second, or the worst alert with its icon on a narrow row. A reading
- * that is fine reads green, as the row always has, so the host's health shows at a glance.
- */
-function readingValues(view: SystemView, compact: boolean, theme: PluginSurfaceProps["theme"]) {
-  const fine = (tone: Tone) => (tone === "ok" ? { color: theme.colors.statusSuccess } : {});
-  const readings = compact ? view.compactHeadline : view.headline?.map((reading) => ({ ...reading, kind: null }));
+/** A reading that is fine reads green, as the row always has, so the host's health shows at a glance. */
+function readingColor(theme: PluginSurfaceProps["theme"], tone: Tone) {
+  return tone === "ok" ? { color: theme.colors.statusSuccess } : {};
+}
+
+/** The cpu reading with its sparkline, then memory or load, each as a value the row fits. */
+function readingValues(view: SystemView, theme: PluginSurfaceProps["theme"]) {
+  const fine = (tone: Tone) => readingColor(theme, tone);
+  const readings = view.headline?.map((reading) => ({ ...reading, kind: null as AlertKind | null }));
   return (readings ?? []).map(({ text, tone, kind }, index) => ({
     key: `reading-${index}`,
     node: (
@@ -125,9 +127,29 @@ function systemTrailing({ item, state, now, peek }: TrailingInput): FooterRowSpe
       </PeekButton>
     );
   }
+  if (item.layout.compact) {
+    // One line of text, as the other rows show on phones: "cpu 43% · /srv 94%".
+    return () => (
+      <PeekButton detail={describeValues(view, failure)} onPress={peek}>
+        <Text numberOfLines={1}>
+          {(view.compactHeadline ?? []).map(({ text, tone }, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- each position is one reading, whose text changes every sample
+            <FooterText key={index} theme={theme} tone={tone} {...readingColor(theme, tone)}>
+              {index > 0 ? ` · ${text}` : text}
+            </FooterText>
+          ))}
+          {failure === null ? null : (
+            <FooterText theme={theme} tone="warning">
+              {" ⚠"}
+            </FooterText>
+          )}
+        </Text>
+      </PeekButton>
+    );
+  }
   return (budget) => (
     <PeekButton detail={describeValues(view, failure)} onPress={peek}>
-      <FitValues theme={theme} budget={budget} values={readingValues(view, item.layout.compact, theme)} warning={failure !== null} />
+      <FitValues theme={theme} budget={budget} values={readingValues(view, theme)} warning={failure !== null} />
     </PeekButton>
   );
 }
