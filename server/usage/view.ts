@@ -12,10 +12,10 @@ import { accountOutlook, byUseOrder, outlookOf, redeemable, resetScope, weeklyWi
 export interface UsageInput {
   /** Every omp profile on disk, default first. */
   profiles: readonly ProfileUsage[];
-  /** `paseo.providers.listUsage()`, as Paseo gave it: what its own usage sources read. Absent where only omp's logins are wanted. */
-  paseoUsage?: unknown;
-  /** Why `paseo.providers.listUsage()` failed, when it did; null or absent when it did not. */
-  paseoError?: string | null;
+  /** `paseo.providers.listUsage()`, as Paseo gave it: what its own usage sources read; undefined until it answers once. */
+  paseoUsage: unknown;
+  /** Why `paseo.providers.listUsage()` failed, when it did. */
+  paseoError: string | null;
   /** Paseo's daemon config `providers`, as read; undefined when unread. */
   providers: unknown;
   env: DaemonEnv;

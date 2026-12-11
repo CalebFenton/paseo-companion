@@ -1,7 +1,7 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
-import type { AgentRef, UsageView, usageRpc } from "../../shared/usage";
-import { type CachedRead, type CachedValue, createCachedRead } from "../cached-read";
+import type { UsageView, usageRpc } from "../../shared/usage";
+import { type CachedRead, createCachedRead } from "../cached-read";
 import { profileForProvider } from "./agents";
 import { agentDbPath, listProfiles, readPinnedIdentity, runOmpUsage } from "./omp";
 import { buildUsageView } from "./view";
@@ -11,58 +11,25 @@ const USAGE_MAX_AGE_MS = 120_000;
 const REFRESH_MAX_AGE_MS = 10_000;
 const CONFIG_MAX_AGE_MS = 30_000;
 
-export type LoadUsage = (options: {
-  maxAgeMs: number;
-  /** Limits the age check to this profile; the others reuse whatever they have. */
-  profile?: string;
-  agents?: readonly AgentRef[];
-  providers?: unknown;
-  /** Paseo's own usage sources' answer; absent for omp's logins alone. */
-  paseo?: CachedValue<unknown>;
-}) => Promise<UsageView>;
+type Paseo = PluginHandlerContext["paseo"];
 
 /**
- * Reads every omp profile, and the pins of agents whose account omp picks per session, into the
- * usage view. `changed` runs after each omp run, so subscribers may see something new.
+ * Reads every omp profile, Paseo's own usage sources, and the pins of agents whose account omp picks
+ * per session, into the usage view. `changed` runs after each omp run and each answer from Paseo's
+ * sources, so subscribers may see something new. Paseo's sources answer all at once and wait on the
+ * slowest, so a view serves their last answer while a newer one comes; only the first read waits.
  */
-export function createUsageLoader(changed: () => void): LoadUsage {
-  const runs = new Map<string, CachedRead<unknown>>();
-  const runFor = (profile: string) => {
-    const run = runs.get(profile) ?? createCachedRead<unknown>({ settled: changed });
-    runs.set(profile, run);
-    return run;
-  };
-  return async ({ maxAgeMs, profile: focus, agents = [], providers, paseo }) => {
-    const profiles = await Promise.all(
-      listProfiles().map(async (profile) => {
-        const ageMs = focus === undefined || focus === profile ? maxAgeMs : Number.POSITIVE_INFINITY;
-        const { value, error } = await runFor(profile).get(ageMs, async () => runOmpUsage(profile));
-        return { profile, usage: value, error };
-      }),
-    );
-    return buildUsageView({
-      profiles,
-      paseoUsage: paseo?.value,
-      paseoError: paseo?.error ?? null,
-      providers,
-      env: process.env,
-      agents,
-      now: Date.now(),
-      pinnedIdentity: (profile, provider, sessionId) => readPinnedIdentity(agentDbPath(profile), provider, sessionId),
-    });
-  };
-}
-
-/**
- * `changed` runs when Paseo's own usage sources answer, so subscribers may see something new. They
- * answer for every source at once and wait on the slowest, so a view serves their last answer
- * while a newer one comes; only the first read waits.
- */
-export function createUsageHandler(load: LoadUsage, changed: () => void) {
+export function createUsageHandler(changed: () => void) {
   const config = createCachedRead<unknown>();
   const paseoUsage = createCachedRead<unknown>({ settled: changed });
+  const ompRuns = new Map<string, CachedRead<unknown>>();
 
-  const readProviders = async (paseo: PluginHandlerContext["paseo"]) => {
+  const runOmp = async (profile: string, maxAgeMs: number) => {
+    const run = ompRuns.get(profile) ?? createCachedRead<unknown>({ settled: changed });
+    ompRuns.set(profile, run);
+    return run.get(maxAgeMs, async () => runOmpUsage(profile));
+  };
+  const readProviders = async (paseo: Paseo) => {
     const read = async () =>
       paseo.config.get().then(
         ({ config: daemon }) => daemon.providers,
@@ -73,25 +40,39 @@ export function createUsageHandler(load: LoadUsage, changed: () => void) {
       );
     return (await config.get(CONFIG_MAX_AGE_MS, read)).value;
   };
-  const askPaseo = async (paseo: PluginHandlerContext["paseo"], maxAgeMs: number) =>
-    paseoUsage.get(maxAgeMs, async () => paseo.providers.listUsage());
+  const askPaseo = async (paseo: Paseo, maxAgeMs: number) => paseoUsage.get(maxAgeMs, async () => paseo.providers.listUsage());
 
   return {
-    view: async (input: RpcInput<typeof usageRpc>, { paseo }: PluginHandlerContext): Promise<UsageView> => {
-      const maxAgeMs = input.refresh ? REFRESH_MAX_AGE_MS : USAGE_MAX_AGE_MS;
+    view: async ({ agents, refresh }: RpcInput<typeof usageRpc>, { paseo }: PluginHandlerContext): Promise<UsageView> => {
+      const maxAgeMs = refresh ? REFRESH_MAX_AGE_MS : USAGE_MAX_AGE_MS;
       const asking = askPaseo(paseo, maxAgeMs);
-      const [providers, paseoRead] = await Promise.all([
-        input.agents.length > 0 ? readProviders(paseo) : undefined,
+      const [providers, paseoRead, profiles] = await Promise.all([
+        agents.length > 0 ? readProviders(paseo) : undefined,
         paseoUsage.latest() ?? asking,
+        Promise.all(
+          listProfiles().map(async (profile) => {
+            const { value, error } = await runOmp(profile, maxAgeMs);
+            return { profile, usage: value, error };
+          }),
+        ),
       ]);
-      return load({ maxAgeMs, agents: input.agents, providers, paseo: paseoRead });
+      return buildUsageView({
+        profiles,
+        paseoUsage: paseoRead.value,
+        paseoError: paseoRead.error,
+        providers,
+        env: process.env,
+        agents,
+        now: Date.now(),
+        pinnedIdentity: (profile, provider, sessionId) => readPinnedIdentity(agentDbPath(profile), provider, sessionId),
+      });
     },
 
     /** Rereads the quota an agent's turn drew from: its omp profile's, else Paseo's own sources'. */
-    afterTurn: async (provider: string, paseo: PluginHandlerContext["paseo"]): Promise<void> => {
+    afterTurn: async (provider: string, paseo: Paseo): Promise<void> => {
       const profile = profileForProvider(provider, await readProviders(paseo), process.env);
       if (profile === null) await askPaseo(paseo, REFRESH_MAX_AGE_MS);
-      else await load({ maxAgeMs: REFRESH_MAX_AGE_MS, profile });
+      else await runOmp(profile, REFRESH_MAX_AGE_MS);
     },
   };
 }

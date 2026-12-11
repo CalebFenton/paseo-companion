@@ -23,7 +23,7 @@ function pinnedIdentity(profile: string, provider: string, sessionId: string): s
 }
 
 it("change detector: omp outputs, Paseo's own sources, session pins, Paseo config, and agents give the recorded usage view", async () => {
-  const view = buildUsageView({ ...input, pinnedIdentity });
+  const view = buildUsageView({ ...input, paseoError: null, pinnedIdentity });
   await expect(`${JSON.stringify({ view }, null, 2)}\n`).toMatchFileSnapshot("../../fixtures/usage.view.json");
 });
 
@@ -72,7 +72,16 @@ function compactOf(reads: (keyof typeof READS)[]) {
       error: null,
     },
   ];
-  const { compact } = buildUsageView({ profiles, providers: undefined, env: {}, agents: [], now, pinnedIdentity: () => null }).sidebar;
+  const { compact } = buildUsageView({
+    profiles,
+    paseoUsage: undefined,
+    paseoError: null,
+    providers: undefined,
+    env: {},
+    agents: [],
+    now,
+    pinnedIdentity: () => null,
+  }).sidebar;
   return compact && [compact.prefix, compact.text].filter((part) => part !== null).join(" ");
 }
 

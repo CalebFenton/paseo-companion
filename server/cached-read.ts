@@ -1,6 +1,6 @@
 import { errorMessage } from "../shared/format";
 
-export interface CachedValue<T> {
+interface CachedValue<T> {
   /** From the last read that succeeded; undefined until one does. */
   value: T | undefined;
   /** Why the latest read failed; null when it succeeded. */

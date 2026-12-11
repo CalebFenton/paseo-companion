@@ -2,7 +2,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { createFeed } from "./server/feed";
 import { createPullRequestsHandler } from "./server/pull-requests/handler";
 import { createSystemMonitor } from "./server/system/monitor";
-import { createUsageHandler, createUsageLoader } from "./server/usage/handler";
+import { createUsageHandler } from "./server/usage/handler";
 import { checkOutRpc, pullRequestsFeed, pullRequestsRpc } from "./shared/pull-requests";
 import { systemFeed } from "./shared/system";
 import { usageFeed, usageRpc } from "./shared/usage";
@@ -12,8 +12,7 @@ const RECOMPUTE_MS = 60_000;
 
 export default function contribute(server: PluginServerContext) {
   // Each read that settles publishes, so a forced refresh or a turn's reread reaches every subscriber.
-  const load = createUsageLoader(() => usageUpdates.publish());
-  const usage = createUsageHandler(load, () => usageUpdates.publish());
+  const usage = createUsageHandler(() => usageUpdates.publish());
   const usageUpdates = createFeed("usage.feed", usage.view);
   server.handle(usageFeed, usageUpdates.handle);
   server.handle(usageRpc, usage.view);
