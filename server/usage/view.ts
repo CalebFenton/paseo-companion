@@ -196,18 +196,12 @@ function accountView(account: Account, short: string | null, now: number): Accou
   };
 }
 
-/** Paseo's built-in omp source: it reads the logins this plugin reads from omp, without their profiles or banked resets. */
-const PASEO_OMP_SOURCE = "omp";
-
 /** The usage view from raw reads: omp outputs per profile, Paseo's own sources, Paseo config, agents, and omp's session pins. */
 export function buildUsageView(input: UsageInput): UsageView {
   const { now } = input;
   const read = readAccounts(input.profiles);
   // An account its source reports no limits for has nothing to show. Pace counts from the reading, not from now.
-  const accounts = mergeAccounts(
-    read.accounts,
-    readPaseoAccounts(input.paseoUsage, (source) => source === PASEO_OMP_SOURCE, now),
-  )
+  const accounts = mergeAccounts(read.accounts, readPaseoAccounts(input.paseoUsage, now))
     .filter((account) => account.problem !== null || account.windows.length + account.balances.length > 0)
     .map((account) => ({
       ...account,

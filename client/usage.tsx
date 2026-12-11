@@ -20,8 +20,6 @@ import { listProblems, type UsageStore } from "./usage-store";
 
 export const USAGE_SCREEN = "usage";
 
-/** Paseo places a popover from its measured size, so the body needs a definite width; compact layouts are full-width sheets. */
-
 function tokenCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   return value >= 1_000 ? `${Math.round(value / 1_000)}k` : String(value);

@@ -1,6 +1,6 @@
 import { MINUTE_MS } from "../../shared/format";
 import type { AlertKind, SystemAlert } from "../../shared/system";
-import { type Tone, worstTone } from "../../shared/tone";
+import { TONE_RANK, type Tone, worstTone } from "../../shared/tone";
 import type { Filesystem } from "./mounts";
 import type { Sample } from "./proc";
 import { bytes, formatPercent, type Levels, toneOf, twoFigures } from "./readings";
@@ -154,8 +154,6 @@ function pressureAlert(kind: PressureKind, { some, full }: { some: number; full:
     detail: `${label}: over the last minute, programs waited for ${resource} ${formatPercent(some)} of the time, and all of them stalled ${formatPercent(full)}.`,
   };
 }
-
-const TONE_RANK: Record<Tone, number> = { ok: 0, warning: 1, danger: 2 };
 
 /** The alerts that are up, worded, worst first: danger before warning, then the fuller filesystem, then pressure. */
 export function describeAlerts(state: AlertState, { latest, filesystems }: Omit<AlertReadings, "now">): SystemAlert[] {

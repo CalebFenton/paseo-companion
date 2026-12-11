@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { joinParts, percent } from "../shared/format";
 import { worstTone } from "../shared/tone";
-import { type AccountView, limitText, resetsText, type Summary, type WindowView, windowState } from "../shared/usage";
+import { type AccountView, limitText, type Summary, type WindowView, windowState } from "../shared/usage";
 import { AccountMark } from "./account-mark";
 import { AccountCard, useResetWording, WindowMeter } from "./usage-card";
 import { emphasis, Meter, styles, type Themed, TonedText } from "./ui";
@@ -29,11 +29,12 @@ export function nextStep(account: AccountView, weekly: WindowView | undefined, w
   return { text: `resets ${resets}`, tone: "ok", accent: false };
 }
 
-/** A row's banked-reset badge: redeem one now, else what is banked. */
+/** A row's banked-reset badge: redeem one now, else what is banked, by what it clears: "⟲ 1 full · 2 fable". */
 function resetsBadge(account: AccountView): Summary | null {
   if (account.redeem) return { text: "⟲ unlock now", tone: "ok", accent: true };
   if (account.resets.length === 0) return null;
-  return { text: `⟲ ${resetsText(account.resets)}`, tone: worstTone(account.resets.map((group) => group.tone)), accent: false };
+  const banked = joinParts(account.resets.map(({ count, scope }) => `${count} ${scope}`));
+  return { text: `⟲ ${banked}`, tone: worstTone(account.resets.map((group) => group.tone)), accent: false };
 }
 
 /** The row's share used: its fullest weekly limit's `windowState`, else the first balance's share. */

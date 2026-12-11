@@ -1,6 +1,6 @@
 import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
-import { joinParts, percent } from "./format.ts";
+import { percent } from "./format.ts";
 import { toneSchema } from "./tone.ts";
 
 export const balanceUnitSchema = z.enum(["usd", "credits", "requests", "tokens"]);
@@ -114,15 +114,6 @@ export function windowState({ usedPct, outlook }: Pick<WindowView, "usedPct" | "
 /** A limit by its short name and state: "7d 57% ↑", "5h full". */
 export function limitText(window: Pick<WindowView, "shortLabel" | "usedPct" | "outlook">): string {
   return `${window.shortLabel} ${windowState(window)}`;
-}
-
-/** Banked resets by what they clear: "1 full · 2 fable"; `expiry` words each group's soonest expiry: "1 full, next expires 2026-12-10". */
-export function resetsText(resets: AccountView["resets"], expiry?: (at: number) => string): string {
-  return joinParts(
-    resets.map(({ count, scope, expiresAt }) =>
-      expiry === undefined || expiresAt === null ? `${count} ${scope}` : `${count} ${scope}, next expires ${expiry(expiresAt)}`,
-    ),
-  );
 }
 
 /**

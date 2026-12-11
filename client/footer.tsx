@@ -181,7 +181,7 @@ export function FitValues({
  * danger; bold blue for quota to use before it resets unused. Shape (an arrow, "full", ⚠) says the
  * same, so color is never the only signal.
  */
-export function footerEmphasis(theme: PluginTheme, tone: Tone, accent = false) {
+function footerEmphasis(theme: PluginTheme, tone: Tone, accent = false) {
   if (accent) return { color: USE_FIRST_COLOR, fontWeight: "600" as const };
   if (tone === "danger") return { color: theme.colors.statusDanger, fontWeight: "600" as const };
   return { color: tone === "warning" ? theme.colors.statusWarning : theme.colors.foregroundMuted, fontWeight: "400" as const };

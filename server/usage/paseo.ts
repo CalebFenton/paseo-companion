@@ -56,14 +56,17 @@ const OMP_PROVIDER_BY_SOURCE: Record<string, string> = Object.fromEntries(
 
 const DISPLAY_NAME = /^(.*) \((.+)\)$/;
 
+/** Paseo's built-in omp source: it reads the logins this plugin reads from omp itself, without their profiles or banked resets. */
+const OMP_SOURCE = "omp";
+
 /**
- * The accounts in `paseo.providers.listUsage()`, as Paseo gave it, that `skip` does not claim:
+ * The accounts in `paseo.providers.listUsage()`, as Paseo gave it, less the built-in omp source's:
  * what Paseo's own usage sources read, such as Claude Code's or Cursor's sign-in. `provider` is
  * the source's id, which is also the id of the Paseo provider whose agents draw from it.
  */
-export function readPaseoAccounts(listed: unknown, skip: (sourceId: string) => boolean, now: number): Account[] {
+export function readPaseoAccounts(listed: unknown, now: number): Account[] {
   return listSchema.parse(listed).providers.flatMap((entry): Account[] => {
-    if (skip(entry.providerId)) return [];
+    if (entry.providerId === OMP_SOURCE) return [];
     const [, sourceLabel = entry.displayName, login] = DISPLAY_NAME.exec(entry.displayName) ?? [];
     const omp = OMP_PROVIDER_BY_SOURCE[entry.providerId];
     const available = entry.status === "available";

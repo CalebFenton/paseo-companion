@@ -1,11 +1,10 @@
+import { DEFAULT_PROFILE } from "./agents";
+
 /** The longest short name: about what fits beside a state in a footer chip. */
 const MAX_LENGTH = 10;
 
 /** The shortest name drawn from a domain or a trimmed local part that still reads as a word. */
 const MIN_LENGTH = 3;
-
-/** omp's default profile holds whatever was signed in first, so its name says nothing about the login. */
-const DEFAULT_PROFILE = "default";
 
 /** One login of a vendor: its email (or other label) and the omp profiles holding it. */
 export interface Login {
@@ -45,7 +44,10 @@ function domainWord(domain: string): string {
   return (domain.split(".")[0] ?? "").replace(/(?:mail|labs)$/, "");
 }
 
-/** A profile the user named for this login alone: not the default, not omp's slug of the email, and holding no other login of the vendor. */
+/**
+ * A profile the user named for this login alone: not the default, which holds whatever was signed in
+ * first, not omp's slug of the email, and holding no other login of the vendor.
+ */
 function renamedProfile({ login }: Parts, all: readonly Parts[]): string | null {
   const named = login.profiles.find(
     (profile) =>

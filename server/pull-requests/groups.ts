@@ -1,10 +1,10 @@
-import { countdown, epoch } from "../../shared/format";
+import { countdown, DAY_MS, epoch } from "../../shared/format";
 import type { PullRequestGroupId, PullRequestSectionId, PullRequestTone, PullRequestsView } from "../../shared/pull-requests";
 import type { Assessed } from "./attention";
 import type { BatchKind } from "./github";
 
 /** A review request older than this turns the note to warning. */
-const OLD_REQUEST_MS = 2 * 24 * 60 * 60 * 1000;
+const OLD_REQUEST_MS = 2 * DAY_MS;
 
 /** Of a group's segment tones, the one that speaks for it on phones: the most urgent. */
 const URGENCY: Record<PullRequestTone, number> = { muted: 0, info: 1, success: 2, warning: 3, danger: 4 };

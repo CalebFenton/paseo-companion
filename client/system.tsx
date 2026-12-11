@@ -1,11 +1,10 @@
 import type { PluginPopoverProps, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
 import { type FunctionComponent, type ReactNode, useEffect } from "react";
 import { Text, View } from "react-native";
-import { ago, countdown } from "../shared/format";
+import { ago, countdown, joinParts } from "../shared/format";
 import type { Tone } from "../shared/tone";
 import { type AlertKind, type ChartId, SAMPLE_MS, type SystemView } from "../shared/system";
-import { FitValues, FooterRows, type FooterRowSpec, FooterText, footerEmphasis, PeekButton } from "./footer";
+import { FitValues, FooterRows, type FooterRowSpec, FooterText, PeekButton } from "./footer";
 import { type LiveState, readFailure, useLiveState } from "./live-store";
 import { CHART_ICONS, FilesystemRow, RangePicker, SystemSections } from "./system-sections";
 import type { SystemStore } from "./system-store";
@@ -57,8 +56,6 @@ const ALERT_ICONS: Record<AlertKind, string> = {
 /** The readings the popover lists as numbers. */
 const POPOVER_CHARTS: ReadonlySet<ChartId> = new Set(["cpu", "memory", "load"]);
 
-/** Paseo places a popover from its measured size, so the body needs a definite width; compact layouts are full-width sheets. */
-
 const OPEN_SYSTEM = { screenId: SYSTEM_SCREEN };
 
 /** "no sample for 3m" once samples stop coming; null while they come. */
@@ -68,9 +65,7 @@ function footerStaleness(sampledAt: number | null, now: number): string | null {
 
 /** Everything the row's values say, for screen readers. */
 function describeValues(view: SystemView, failure: string | null): string {
-  return [view.summary, ...view.alerts.map(({ detail }) => detail), failure === null ? null : `Read failing: ${failure}`]
-    .filter((part) => part !== null)
-    .join(" · ");
+  return joinParts([view.summary, ...view.alerts.map(({ detail }) => detail), failure === null ? null : `Read failing: ${failure}`]);
 }
 
 /** A reading that is fine reads green, as the row always has, so the host's health shows at a glance. */
@@ -79,17 +74,14 @@ function readingColor(theme: PluginSurfaceProps["theme"], tone: Tone) {
 }
 
 /** The cpu reading with its sparkline, then memory or load, each as a value the row fits. */
-function readingValues(view: SystemView, theme: PluginSurfaceProps["theme"]) {
-  const fine = (tone: Tone) => readingColor(theme, tone);
-  const readings = view.headline?.map((reading) => ({ ...reading, kind: null as AlertKind | null }));
-  return (readings ?? []).map(({ text, tone, kind }, index) => ({
+function readingValues(readings: NonNullable<SystemView["headline"]>, theme: PluginSurfaceProps["theme"]) {
+  return readings.map(({ text, tone }, index) => ({
     key: `reading-${index}`,
     node: (
       // Pulled back by half the gap between values, so the "·" sits midway between the readings.
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: index > 0 ? -4 : 0 }}>
         {index > 0 ? <FooterText theme={theme}>·</FooterText> : null}
-        {kind === null ? null : <Icon name={ALERT_ICONS[kind]} size={12} color={fine(tone).color ?? footerEmphasis(theme, tone).color} />}
-        <FooterText theme={theme} tone={tone} {...fine(tone)}>
+        <FooterText theme={theme} tone={tone} {...readingColor(theme, tone)}>
           {text}
         </FooterText>
       </View>
@@ -132,7 +124,7 @@ function systemTrailing({ item, state, now, peek }: TrailingInput): FooterRowSpe
     return () => (
       <PeekButton detail={describeValues(view, failure)} onPress={peek}>
         <Text numberOfLines={1}>
-          {(view.compactHeadline ?? []).map(({ text, tone }, index) => (
+          {readings.map(({ text, tone }, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- each position is one reading, whose text changes every sample
             <FooterText key={index} theme={theme} tone={tone} {...readingColor(theme, tone)}>
               {index > 0 ? ` · ${text}` : text}
@@ -149,7 +141,7 @@ function systemTrailing({ item, state, now, peek }: TrailingInput): FooterRowSpe
   }
   return (budget) => (
     <PeekButton detail={describeValues(view, failure)} onPress={peek}>
-      <FitValues theme={theme} budget={budget} values={readingValues(view, theme)} warning={failure !== null} />
+      <FitValues theme={theme} budget={budget} values={readingValues(readings, theme)} warning={failure !== null} />
     </PeekButton>
   );
 }

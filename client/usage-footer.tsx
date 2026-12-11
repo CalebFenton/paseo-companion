@@ -2,6 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import type { ComponentType } from "react";
 import { Text, View } from "react-native";
+import { TONE_RANK } from "../shared/tone";
 import { type AccountView, type Chip, type Summary, UNREADABLE, type UsageView } from "../shared/usage";
 import { AccountMark } from "./account-mark";
 import { brandOf } from "./brands";
@@ -35,12 +36,9 @@ function Note({ theme, note }: Themed & { note: Summary }) {
   );
 }
 
-const TONE_RANK: Record<Chip["tone"], number> = { danger: 1, warning: 2, ok: 3 };
-
 /** Which chips stay when not all fit: quota to use first, then full, then running out early, then the rest. */
 function chipRank({ accent, tone }: Chip): number {
-  if (accent) return 0;
-  return TONE_RANK[tone];
+  return -(accent ? TONE_RANK.danger + 1 : TONE_RANK[tone]);
 }
 
 /** The chips that fit, else the note standing for them. */
