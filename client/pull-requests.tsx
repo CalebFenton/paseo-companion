@@ -12,7 +12,7 @@ import type { PullRequestRow, PullRequestSectionId, PullRequestsView } from "../
 import { readFailure, useLiveState } from "./live-store";
 import { Fold, RowCard, type RowProps, SECTION_ICONS } from "./pull-requests-row";
 import type { PullRequestsStore } from "./pull-requests-store";
-import { ReadStatus, SectionHeading, styles, type Themed } from "./ui";
+import { Page, pagePadding, ReadStatus, SectionHeading, styles, type Themed } from "./ui";
 
 export const PULL_REQUESTS_SCREEN = "pull-requests";
 
@@ -159,20 +159,17 @@ function useScrollToGroup(store: PullRequestsStore, group: string | undefined, t
 
 export function createPullRequestsPage(store: PullRequestsStore) {
   return function PullRequestsPage({ theme, layout, navigation, params }: PluginSurfaceProps & Partial<Pick<PluginScreenProps, "params">>) {
-    const padding = layout.compact ? 16 : 24;
-    const { scroll, onSectionLayout } = useScrollToGroup(store, params?.["group"], padding);
+    const { scroll, onSectionLayout } = useScrollToGroup(store, params?.["group"], pagePadding(layout.compact));
     return (
-      <ScrollView ref={scroll} style={{ flex: 1, backgroundColor: theme.colors.surface0 }} contentContainerStyle={{ padding }}>
-        <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", gap: 16 }}>
-          <PullRequestsList
-            store={store}
-            theme={theme}
-            compact={layout.compact}
-            openWorkspace={navigation ? (workspaceId) => navigation.openWorkspace({ workspaceId }) : null}
-            onSectionLayout={onSectionLayout}
-          />
-        </View>
-      </ScrollView>
+      <Page theme={theme} layout={layout} maxWidth={720} scrollRef={scroll}>
+        <PullRequestsList
+          store={store}
+          theme={theme}
+          compact={layout.compact}
+          openWorkspace={navigation ? (workspaceId) => navigation.openWorkspace({ workspaceId }) : null}
+          onSectionLayout={onSectionLayout}
+        />
+      </Page>
     );
   };
 }

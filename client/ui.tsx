@@ -1,8 +1,8 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { PluginHostProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
-import { type ReactNode, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
+import { type ReactNode, type Ref, useEffect, useState } from "react";
+import { Pressable, type ScrollView as NativeScrollView, Text, View } from "react-native";
 import { ago } from "../shared/format";
 import type { Tone } from "../shared/tone";
 import { Mark } from "./mark";
@@ -133,15 +133,25 @@ export function Meter({
   );
 }
 
-/** A screen's scrolling, centered column. */
+/** What a screen leaves between its edge and its column. */
+export function pagePadding(compact: boolean): number {
+  return compact ? 16 : 24;
+}
+
+/** A screen's scrolling, centered column; `scrollRef` reaches the scroll view, to scroll it. */
 export function Page({
   theme,
   layout,
   maxWidth,
+  scrollRef,
   children,
-}: Pick<PluginSurfaceProps, "theme" | "layout"> & { maxWidth: number; children: ReactNode }) {
+}: Pick<PluginSurfaceProps, "theme" | "layout"> & { maxWidth: number; scrollRef?: Ref<NativeScrollView>; children: ReactNode }) {
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.surface0 }} contentContainerStyle={{ padding: layout.compact ? 16 : 24 }}>
+    <ScrollView
+      ref={scrollRef}
+      style={{ flex: 1, backgroundColor: theme.colors.surface0 }}
+      contentContainerStyle={{ padding: pagePadding(layout.compact) }}
+    >
       <View style={{ width: "100%", maxWidth, alignSelf: "center", gap: 16 }}>{children}</View>
     </ScrollView>
   );
@@ -225,7 +235,7 @@ export interface PopoverLink {
 /**
  * Every popover and sheet: `header` pinned at the top, `children` scrolling when tall, then `open`
  * pinned at the foot. Paseo hands a popover a bare canvas it bounds, so the frame brings its own
- * padding and fills the canvas, scrolling within it.
+ * padding and fills the canvas, scrolling within it; Paseo's `ScrollView` shares a sheet's drag gestures.
  */
 export function PopoverFrame({
   theme,
