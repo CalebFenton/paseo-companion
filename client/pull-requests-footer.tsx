@@ -7,6 +7,7 @@ import type { PullRequestGroup, PullRequestGroupId, PullRequestTone, PullRequest
 import type { Tone } from "../shared/tone";
 import { FitValues, type FooterRowSpec, FooterRows, FooterText, PeekButton } from "./footer";
 import { readFailure, useLiveState } from "./live-store";
+import { PULL_REQUESTS_SCREEN } from "./pull-requests";
 import { RowCard, SECTION_ICONS } from "./pull-requests-row";
 import type { PullRequestsStore } from "./pull-requests-store";
 import { PopoverFrame, SectionHeading, styles } from "./ui";
@@ -60,7 +61,7 @@ function groupValues(theme: PluginTheme, group: PullRequestGroup) {
 }
 
 /** The sections of the groups `ids`: heading with icon and count, their first rows, "+N more", then a way to the screen. */
-function createPopover(store: PullRequestsStore, screenId: string, ids: readonly PullRequestGroupId[]) {
+function createPopover(store: PullRequestsStore, ids: readonly PullRequestGroupId[]) {
   return function PullRequestsPopover(props: PluginPopoverProps) {
     const { theme, layout } = props;
     const view = useLiveState(store).snapshot?.view ?? null;
@@ -73,7 +74,7 @@ function createPopover(store: PullRequestsStore, screenId: string, ids: readonly
       label: "Open Pull requests",
       onPress: () => {
         props.close();
-        props.openScreen({ screenId, params: ids.length === 1 && ids[0] ? { group: ids[0] } : {} });
+        props.openScreen({ screenId: PULL_REQUESTS_SCREEN, params: ids.length === 1 && ids[0] ? { group: ids[0] } : {} });
       },
     };
     return (
@@ -141,12 +142,13 @@ function compactTrailing(item: PluginSidebarItemProps, view: PullRequestsView, P
  * one Pull requests row; one row with a line of counts on phones. Rows open the screen at their
  * group, values a popover of its sections.
  */
-export function createPullRequestsFooterItem(store: PullRequestsStore, screenId: string): FunctionComponent<PluginSidebarItemProps> {
+export function createPullRequestsFooter(store: PullRequestsStore): FunctionComponent<PluginSidebarItemProps> {
+  const screenId = PULL_REQUESTS_SCREEN;
   const popovers: Record<PullRequestGroupId, FunctionComponent<PluginPopoverProps>> = {
-    mine: createPopover(store, screenId, ["mine"]),
-    theirs: createPopover(store, screenId, ["theirs"]),
+    mine: createPopover(store, ["mine"]),
+    theirs: createPopover(store, ["theirs"]),
   };
-  const Everything = createPopover(store, screenId, ALL_GROUPS);
+  const Everything = createPopover(store, ALL_GROUPS);
   return function PullRequestsFooter(item: PluginSidebarItemProps) {
     const state = useLiveState(store);
     const view = state.snapshot?.view ?? null;

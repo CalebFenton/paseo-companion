@@ -1,16 +1,14 @@
 import {
   type PluginScreenProps,
-  type PluginSidebarItemProps,
   type PluginSidebarViewProps,
   type PluginSurfaceProps,
   type PluginWorkspaceRowBadgeItemProps,
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, WorkspaceRowBadge } from "@getpaseo/plugin/client/ui";
-import { type FunctionComponent, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { type LayoutChangeEvent, Pressable, type ScrollView as NativeScrollView, Text, View } from "react-native";
 import type { PullRequestRow, PullRequestSectionId, PullRequestsView } from "../shared/pull-requests";
-import { createPullRequestsFooterItem } from "./pull-requests-footer";
 import { readFailure, useLiveState } from "./live-store";
 import { Fold, RowCard, type RowProps, SECTION_ICONS } from "./pull-requests-row";
 import type { PullRequestsStore } from "./pull-requests-store";
@@ -224,9 +222,4 @@ export function createPullRequestBadge(store: PullRequestsStore) {
       <WorkspaceRowBadge icon={SECTION_ICONS[badge.section]} label={badge.label} tone={badge.tone} accessibilityLabel={badge.detail} />
     );
   };
-}
-
-/** The sidebar footer item: the pull requests needing the viewer, by group. */
-export function createPullRequestsFooter(store: PullRequestsStore): FunctionComponent<PluginSidebarItemProps> {
-  return createPullRequestsFooterItem(store, PULL_REQUESTS_SCREEN);
 }

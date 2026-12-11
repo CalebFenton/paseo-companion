@@ -1,6 +1,14 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { type Range, type SystemRequest, type SystemView, systemFeed } from "../shared/system";
+import { type Range, SAMPLE_MS, type SystemRequest, type SystemView, systemFeed } from "../shared/system";
 import { createLiveStore, type LiveState, type LiveStore } from "./live-store";
+
+/** A sample older than this means the daemon side stopped sampling. */
+const STALE_MS = 5 * SAMPLE_MS;
+
+/** How long ago the last sample was taken, once samples stop coming; null while they come. */
+export function sampleGap(sampledAt: number | null, now: number): number | null {
+  return sampledAt !== null && now - sampledAt > STALE_MS ? now - sampledAt : null;
+}
 
 interface SystemExtra {
   range: Range;

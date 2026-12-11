@@ -1,17 +1,14 @@
 import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import type { FunctionComponent } from "react";
-import { createUsagePill } from "./client/pills";
-import {
-  createPullRequestBadge,
-  createPullRequestsPage,
-  createPullRequestsFooter,
-  createPullRequestsSidebar,
-  PULL_REQUESTS_SCREEN,
-} from "./client/pull-requests";
+import { createPullRequestBadge, createPullRequestsPage, createPullRequestsSidebar, PULL_REQUESTS_SCREEN } from "./client/pull-requests";
+import { createPullRequestsFooter } from "./client/pull-requests-footer";
 import { createPullRequestsStore } from "./client/pull-requests-store";
-import { createSystemFooter, createSystemPage, SYSTEM_SCREEN } from "./client/system";
+import { createSystemPage, SYSTEM_SCREEN } from "./client/system";
+import { createSystemFooter } from "./client/system-footer";
 import { createSystemStore } from "./client/system-store";
-import { createUsageFooter, createUsagePage, USAGE_SCREEN } from "./client/usage";
+import { createUsagePage, USAGE_SCREEN } from "./client/usage";
+import { createUsageFooter } from "./client/usage-footer";
+import { createUsagePill } from "./client/usage-pill";
 import { UsageSettings } from "./client/usage-settings";
 import { createUsageStore } from "./client/usage-store";
 
