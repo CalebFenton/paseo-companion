@@ -104,12 +104,16 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Every socket `stubPlugin` opened to the daemon: one left open keeps Node from exiting. */
+const daemonSockets = new Set<WebSocket>();
+
 /**
  * Passes the app's traffic to the daemon, except this plugin's, which it answers with `views`.
  * The daemon is reached from Node rather than through the page: it refuses the page's made-up origin.
  */
 function stubPlugin(views: Views, page: WebSocketRoute): void {
   const daemon = new WebSocket(page.url());
+  daemonSockets.add(daemon);
   daemon.binaryType = "arraybuffer";
   const queued: (string | Buffer)[] = [];
   daemon.addEventListener("open", () => {
@@ -270,4 +274,5 @@ try {
   });
 } finally {
   await browser.close();
+  for (const socket of daemonSockets) socket.close();
 }
