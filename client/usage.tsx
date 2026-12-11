@@ -1,5 +1,5 @@
 import type {
-  PluginButtonContentProps,
+  PluginComposerPillPopoverProps,
   PluginHostProps,
   PluginPopoverProps,
   PluginSidebarItemProps,
@@ -66,9 +66,9 @@ function PopoverBody({
 
 /** Pill popover: the account this session draws from, its running totals, and where it could move. */
 export function createAgentPopover(store: UsageStore) {
-  return function AgentUsagePopover(props: PluginButtonContentProps) {
+  return function AgentUsagePopover(props: PluginComposerPillPopoverProps) {
     const { snapshot, agents } = useLiveState(store);
-    if (props.context !== "agent" || !snapshot) return null;
+    if (!snapshot) return null;
     const pill = snapshot.pills[props.agentId];
     const account = snapshot.accounts.find((candidate) => candidate.id === pill?.accountId);
     if (!pill || !account) return null;

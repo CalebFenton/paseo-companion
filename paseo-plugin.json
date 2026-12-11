@@ -2,7 +2,6 @@
   "id": "paseo-companion",
   "description": "A Paseo companion: usage for every account, omp's profiles and Paseo's own sources alike (session pills, a sidebar row, and a screen ranking them in the order to use them); which pull requests need your response, review, re-review, or merge, also on each workspace's sidebar row; and a System screen charting each host's CPU, memory, load, pressure, disk, network, and filesystems.",
   "requirements": {
-    "paseo": ">=0.20.0",
-    "app": ">=0.19.0"
+    "paseo": ">=0.20.0"
   }
 }

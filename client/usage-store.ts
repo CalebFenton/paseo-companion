@@ -22,7 +22,6 @@ interface DirectoryAgent {
 }
 
 interface AgentInfo {
-  workspaceId: string;
   ref: AgentRef;
   /** Paseo's running totals for the session; null until the provider reports them. */
   tokens: number | null;
@@ -53,7 +52,6 @@ function agentRef(agent: DirectoryAgent): AgentRef {
 function readAgent(agent: DirectoryAgent): AgentInfo | null {
   if (!agent.workspaceId || agent.archivedAt) return null;
   return {
-    workspaceId: agent.workspaceId,
     ref: agentRef(agent),
     tokens: sessionTokens(agent.lastUsage),
     costUsd: agent.lastUsage?.totalCostUsd ?? null,

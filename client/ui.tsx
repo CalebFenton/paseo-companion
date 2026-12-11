@@ -224,9 +224,8 @@ export interface PopoverLink {
 
 /**
  * Every popover and sheet: `header` pinned at the top, `children` scrolling when tall, then `open`
- * pinned at the foot. Paseo 0.20 hands a popover a bare canvas it bounds, so the frame brings its
- * own padding and shrinks to scroll within it; older apps, which phones may still run, wrap it in
- * their own padded scroll view.
+ * pinned at the foot. Paseo hands a popover a bare canvas it bounds, so the frame brings its own
+ * padding and fills the canvas, scrolling within it.
  */
 export function PopoverFrame({
   theme,
@@ -236,9 +235,9 @@ export function PopoverFrame({
   children,
 }: Pick<PluginHostProps, "theme" | "layout"> & { header: ReactNode; open: PopoverLink | null; children: ReactNode }) {
   return (
-    <View style={{ flexShrink: 1, minHeight: 0, gap: 12, padding: 12, width: layout.compact ? undefined : POPOVER_WIDTH }}>
+    <View style={{ flex: 1, minHeight: 0, gap: 12, padding: 12, width: layout.compact ? undefined : POPOVER_WIDTH }}>
       {header}
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12 }}>
         {children}
       </ScrollView>
       {open ? (
