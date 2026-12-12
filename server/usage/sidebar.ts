@@ -1,5 +1,7 @@
 import { countdown, joinParts, percent } from "../../shared/format";
-import { type AccountView, type Chip, type SidebarView, type Summary, UNREADABLE, type UsageView, windowState } from "../../shared/usage";
+import { TONE_RANK } from "../../shared/tone";
+import { type AccountView, type Chip, type SidebarView, type Summary, UNREADABLE, type UsageView } from "../../shared/usage";
+import { timedState } from "./weekly";
 
 function left(at: number, now: number): string {
   return countdown(at - now, { largest: true });
@@ -19,13 +21,13 @@ function chipWords(account: AccountView, now: number): { text: string; said: str
   if (account.problem !== null) return { text: "no data", said: "no usage data" };
   const weekly = weeklyOf(account);
   if (weekly) {
-    const state = windowState(weekly);
+    const text = timedState(weekly, now);
     const used = `${percent(weekly.usedPct)} of the week used`;
-    if (weekly.resetsAt === null) return { text: state, said: used };
+    if (weekly.resetsAt === null) return { text, said: used };
     const time = left(weekly.resetsAt, now);
-    if (weekly.outlook === "reached") return { text: `full ${time}`, said: `full, back in ${time}` };
-    if (weekly.outlook === "unused") return { text: `${state}${time}`, said: `${percent(100 - weekly.usedPct)} resets unused in ${time}` };
-    return { text: state, said: weekly.outlook === "runsOut" ? `${used}, runs out early` : used };
+    if (weekly.outlook === "reached") return { text, said: `full, back in ${time}` };
+    if (weekly.outlook === "unused") return { text, said: `${percent(100 - weekly.usedPct)} resets unused in ${time}` };
+    return { text, said: weekly.outlook === "runsOut" ? `${used}, runs out early` : used };
   }
   const [balance] = account.balances;
   if (!balance) return { text: "no limits", said: "no limits" };
@@ -94,6 +96,14 @@ function vendorRow(vendor: string, logins: readonly AccountView[], now: number):
   return { vendor, chips, note, detail };
 }
 
+/**
+ * The order of the Usage row's chips, one per single-login vendor. The row shows as many as fit
+ * from the front, so those to act on lead: quota to use first, then full, then running out early.
+ */
+function byUrgency(a: Chip, b: Chip): number {
+  return Number(b.accent) - Number(a.accent) || TONE_RANK[b.tone] - TONE_RANK[a.tone];
+}
+
 /** The Usage row from its chips or note, with the reads that failed at the end of what it says. */
 function usageRow(
   { chips, note, detail }: { chips: Chip[]; note: Summary | null; detail: string | null },
@@ -112,7 +122,9 @@ export function buildSidebar(accounts: readonly AccountView[], errors: UsageView
   }
   const multi = [...byVendor].filter(([, logins]) => logins.length > 1);
   const groups = multi.map(([vendor, logins]) => vendorRow(vendor, logins, now));
-  const singles = [...byVendor].flatMap(([, logins]) => (logins.length === 1 ? logins.map((account) => chip(account, now)) : []));
+  const singles = [...byVendor]
+    .flatMap(([, logins]) => (logins.length === 1 ? logins.map((account) => chip(account, now)) : []))
+    .toSorted(byUrgency);
   // Without single-login vendors, the first vendor row moves up into the Usage row.
   const lead = singles.length === 0 ? groups.shift() : undefined;
   const partial = accounts.length > 0 && failures !== "" ? failures : null;

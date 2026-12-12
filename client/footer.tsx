@@ -20,11 +20,8 @@ const UNMEASURED_ROW_WIDTH = 304;
 
 const VALUE_GAP = 8;
 
-/** Room kept for "+N" when a row drops values. */
-const MORE_WIDTH = 24;
-
-/** Room kept for the ⚠ after a row's values. */
-const WARNING_WIDTH = 20;
+/** The height of the one line of values a row shows. */
+const VALUE_LINE = 20;
 
 /** One footer row: the screen it opens and the values beside its label. */
 export interface FooterRowSpec {
@@ -33,8 +30,8 @@ export interface FooterRowSpec {
   icon: SidebarIcon;
   label: string;
   open: PluginOpenScreenInput;
-  /** The values, given the width they may take without wrapping the label; null for none. */
-  trailing: ((budget: number) => ReactNode) | null;
+  /** The values; null for none. */
+  trailing: ReactNode;
 }
 
 function sameParams(current: PluginScreenLocation, open: PluginOpenScreenInput): boolean {
@@ -42,10 +39,36 @@ function sameParams(current: PluginScreenLocation, open: PluginOpenScreenInput):
   return Object.entries(params).every(([key, value]) => current.params[key] === value);
 }
 
-function FooterRow({ row, item, many, active }: { row: FooterRowSpec; item: PluginSidebarItemProps; many: boolean; active: boolean }) {
+interface RowProps {
+  row: FooterRowSpec;
+  item: PluginSidebarItemProps;
+  many: boolean;
+  active: boolean;
+}
+
+function Row({ row, item, many, active, trailing }: RowProps & { trailing: ReactNode }) {
+  return (
+    <SidebarRow
+      {...(many ? { id: row.id } : {})}
+      icon={row.icon}
+      label={row.label}
+      active={active}
+      onPress={() => item.openScreen(row.open)}
+      trailing={trailing}
+    />
+  );
+}
+
+/**
+ * A wide layout's row. Paseo's row gives its values all the width they ask for and wraps the label
+ * in what is left, so this row bounds the values: its own width less the label's. It measures the
+ * label on a hidden copy, as Paseo's own is out of the plugin's reach.
+ */
+function BoundedRow(props: RowProps) {
+  const { row } = props;
   const [rowWidth, setRowWidth] = useState(UNMEASURED_ROW_WIDTH);
   const [labelWidth, setLabelWidth] = useState(row.label.length * 8);
-  const budget = Math.max(0, rowWidth - labelWidth - ROW_CHROME);
+  const room = Math.max(0, rowWidth - labelWidth - ROW_CHROME);
   return (
     <View onLayout={(event: LayoutChangeEvent) => setRowWidth(event.nativeEvent.layout.width)}>
       <Text
@@ -56,22 +79,15 @@ function FooterRow({ row, item, many, active }: { row: FooterRowSpec; item: Plug
       >
         {row.label}
       </Text>
-      <SidebarRow
-        {...(many ? { id: row.id } : {})}
-        icon={row.icon}
-        label={row.label}
-        active={active}
-        onPress={() => item.openScreen(row.open)}
-        trailing={row.trailing?.(budget)}
-      />
+      <Row {...props} trailing={row.trailing === null ? null : <View style={{ maxWidth: room }}>{row.trailing}</View>} />
     </View>
   );
 }
 
 /**
- * A feature's footer item: a separator, then its rows. Each row measures itself and its label, so
- * its values get the width left beside the label and never push the label onto a second line. The
- * first row opening the current screen is the active one, so rows sharing a screen light up once.
+ * A feature's footer item: a separator, then its rows. A phone's row shows one short line, which
+ * needs no bound. The first row opening the current screen is the active one, so rows sharing a
+ * screen light up once.
  */
 export function FooterRows({ item, rows }: { item: PluginSidebarItemProps; rows: readonly FooterRowSpec[] }) {
   const current = item.currentScreen;
@@ -79,34 +95,17 @@ export function FooterRows({ item, rows }: { item: PluginSidebarItemProps; rows:
   return (
     <>
       <SidebarSeparator />
-      {rows.map((row) => (
-        <FooterRow key={row.id} row={row} item={item} many={rows.length > 1} active={row === active} />
-      ))}
+      {rows.map((row) => {
+        const props = { row, item, many: rows.length > 1, active: row === active };
+        return item.layout.compact ? <Row key={row.id} {...props} trailing={row.trailing} /> : <BoundedRow key={row.id} {...props} />;
+      })}
     </>
   );
-}
-
-/**
- * How many values, in order, fit in `budget` px with `VALUE_GAP` between them, keeping room for
- * "+N" when some are left out; null until every value is measured.
- */
-function fitCount(widths: readonly (number | undefined)[], budget: number): number | null {
-  if (widths.some((width) => width === undefined)) return null;
-  let used = 0;
-  for (const [index, width = 0] of widths.entries()) {
-    const next = used + (index > 0 ? VALUE_GAP : 0) + width;
-    const more = index < widths.length - 1 ? VALUE_GAP + MORE_WIDTH : 0;
-    if (next + more > budget) return index;
-    used = next;
-  }
-  return widths.length;
 }
 
 export interface FooterValue {
   key: string;
   node: ReactNode;
-  /** Lower keeps its place longer when not all fit; defaults to the value's position. */
-  rank?: number;
 }
 
 /** ⚠ in the warning color: some of what the row stands for could not be read; its button's label says what. */
@@ -119,60 +118,40 @@ export function FooterWarning({ theme }: { theme: PluginTheme }) {
 }
 
 /**
- * Values in priority order, as many whole ones as fit in `budget`, then a muted "+N" for the rest,
- * then ⚠ when `warning`, which always keeps its place. A value is never cut. Each is measured off
- * screen first, so nothing shows until all are measured.
+ * Values in order on one line, then ⚠ when `warning`, which always keeps its place. Values the
+ * line has no room for wrap onto a second line, which the box cuts off: a value shows whole or
+ * not at all, and no value is measured.
  */
-export function FitValues({
+export function FooterValues({
   theme,
-  budget,
   values,
   warning = false,
 }: {
   theme: PluginTheme;
-  budget: number;
   values: readonly FooterValue[];
   warning?: boolean;
 }) {
-  const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
-  // Values are dropped by rank but shown in their own order, so a value never moves when another drops.
-  const byRank = values
-    .map((value, index) => ({ value, rank: value.rank ?? index, index }))
-    .toSorted((a, b) => a.rank - b.rank || a.index - b.index);
-  const count = fitCount(
-    byRank.map(({ value }) => widths.get(value.key)),
-    budget - (warning ? WARNING_WIDTH : 0),
-  );
-  const kept = new Set(byRank.slice(0, count ?? 0).map(({ value }) => value.key));
-  const measure = (key: string) => (event: LayoutChangeEvent) => {
-    const { width } = event.nativeEvent.layout;
-    setWidths((known) => (known.get(key) === width ? known : new Map(known).set(key, width)));
-  };
-  const left = count === null ? 0 : values.length - count;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: VALUE_GAP }}>
-      {/* Measured as Paseo's own usage strip measures: a zero-size clipping box here left the System row empty on phones. */}
+    <>
       <View
-        aria-hidden
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, width: 10_000, opacity: 0 }}
+        style={{
+          flexShrink: 1,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          columnGap: VALUE_GAP,
+          height: VALUE_LINE,
+          overflow: "hidden",
+        }}
       >
         {values.map(({ key, node }) => (
-          <View key={key} onLayout={measure(key)} style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center" }}>
+          <View key={key} style={{ height: VALUE_LINE, justifyContent: "center" }}>
             {node}
           </View>
         ))}
       </View>
-      {values
-        .filter(({ key }) => kept.has(key))
-        .map(({ key, node }) => (
-          <View key={key}>{node}</View>
-        ))}
-      {left > 0 ? <FooterText theme={theme}>{`+${left}`}</FooterText> : null}
       {warning ? <FooterWarning theme={theme} /> : null}
-    </View>
+    </>
   );
 }
 

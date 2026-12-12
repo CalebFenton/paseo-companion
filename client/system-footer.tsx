@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 import { countdown, joinParts } from "../shared/format";
 import type { Tone } from "../shared/tone";
 import { type AlertKind, type ChartId, SAMPLE_MS, type SystemView } from "../shared/system";
-import { FitValues, FooterRows, type FooterRowSpec, FooterText, PeekButton } from "./footer";
+import { FooterRows, type FooterRowSpec, FooterText, FooterValues, PeekButton } from "./footer";
 import { type LiveState, readFailure, useLiveState } from "./live-store";
 import { SYSTEM_SCREEN } from "./system";
 import { CHART_ICONS, FilesystemRow } from "./system-sections";
@@ -69,17 +69,15 @@ function systemTrailing({ item, state, now, peek }: TrailingInput): FooterRowSpe
   const failure = readFailure(state);
   const readings = view && (item.layout.compact ? view.compactHeadline : view.headline);
   if (!view || !readings) {
-    return failure === null
-      ? null
-      : () => (
-          <FooterText theme={theme} tone="danger">
-            ⚠ unavailable
-          </FooterText>
-        );
+    return failure === null ? null : (
+      <FooterText theme={theme} tone="danger">
+        ⚠ unavailable
+      </FooterText>
+    );
   }
   const stale = footerStaleness(view.sampledAt, now);
   if (stale !== null) {
-    return () => (
+    return (
       <PeekButton detail={stale} onPress={peek}>
         <FooterText theme={theme} tone="warning">{`⚠ ${stale}`}</FooterText>
       </PeekButton>
@@ -87,7 +85,7 @@ function systemTrailing({ item, state, now, peek }: TrailingInput): FooterRowSpe
   }
   if (item.layout.compact) {
     // One line of text, as the other rows show on phones: "cpu 43% · /srv 94%".
-    return () => (
+    return (
       <PeekButton detail={describeValues(view, failure)} onPress={peek}>
         <Text numberOfLines={1}>
           {readings.map(({ text, tone }, index) => (
@@ -105,9 +103,9 @@ function systemTrailing({ item, state, now, peek }: TrailingInput): FooterRowSpe
       </PeekButton>
     );
   }
-  return (budget) => (
+  return (
     <PeekButton detail={describeValues(view, failure)} onPress={peek}>
-      <FitValues theme={theme} budget={budget} values={readingValues(readings, theme)} warning={failure !== null} />
+      <FooterValues theme={theme} values={readingValues(readings, theme)} warning={failure !== null} />
     </PeekButton>
   );
 }
@@ -130,9 +128,9 @@ function alertRow(view: SystemView, item: PluginSidebarItemProps, peek: () => vo
     icon: ALERT_ICONS[worst.kind],
     label: worst.label,
     open: OPEN_SYSTEM,
-    trailing: (budget) => (
+    trailing: (
       <PeekButton detail={view.alerts.map(({ detail }) => detail).join(" ")} onPress={peek}>
-        <FitValues theme={theme} budget={budget} values={values} />
+        <FooterValues theme={theme} values={values} />
       </PeekButton>
     ),
   };

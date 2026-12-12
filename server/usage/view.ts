@@ -1,13 +1,13 @@
-import { countdown, DAY_MS, usd } from "../../shared/format";
+import { DAY_MS, usd } from "../../shared/format";
 import { worstTone } from "../../shared/tone";
-import { type AccountView, type AgentRef, type Summary, type UsageView, windowState } from "../../shared/usage";
+import type { AccountView, AgentRef, Summary, UsageView } from "../../shared/usage";
 import { type Account, type Balance, type ProfileUsage, readAccounts, type Window } from "./accounts";
 import { bindAgents, type DaemonEnv, type PinLookup } from "./agents";
 import { runsOutAt } from "./pace";
 import { readPaseoAccounts } from "./paseo";
 import { buildSidebar } from "./sidebar";
 import { shortNames } from "./short-names";
-import { accountOutlook, byUseOrder, outlookOf, redeemable, resetScope, weeklyWindows } from "./weekly";
+import { accountOutlook, byUseOrder, outlookOf, redeemable, resetScope, timedState, weeklyWindows } from "./weekly";
 
 export interface UsageInput {
   /** Every omp profile on disk, default first. */
@@ -25,22 +25,14 @@ export interface UsageInput {
   pinnedIdentity: PinLookup;
 }
 
-/**
- * `windowState` plus the time left where it decides what to do, for pills, which have no line of
- * their own for it: "26% ↓ 19h" resetting unused soon, "full, back 8h".
- */
-function timedState(window: Window, now: number): string {
-  const outlook = outlookOf(window, now);
-  const state = windowState({ usedPct: window.usedPct, outlook });
-  if (window.resetsAt === null) return state;
-  const left = countdown(window.resetsAt - now);
-  if (outlook === "reached") return `full, back ${left}`;
-  return outlook === "unused" ? `${state} ${left}` : state;
+/** `timedState` of a limit as read. */
+function timed(window: Window, now: number): string {
+  return timedState({ ...window, outlook: outlookOf(window, now) }, now);
 }
 
-/** `timedState` after the limit's short name: "7d 26% ↓ 19h", "5h full, back 30m". */
+/** `timed` after the limit's short name: "7d 26% ↓19h", "5h full 30m". */
 function timedLimit(window: Window, now: number): string {
-  return `${window.shortLabel} ${timedState(window, now)}`;
+  return `${window.shortLabel} ${timed(window, now)}`;
 }
 
 function amount(value: number, unit: Balance["unit"]): string {
@@ -117,7 +109,7 @@ function pillSummary(account: Account, short: string | null, model: string | nul
   const fullest = fullestWeekly(account);
   const [balance] = account.balances;
   let head = "no usage data";
-  if (account.problem === null && fullest) head = timedState(fullest, now);
+  if (account.problem === null && fullest) head = timed(fullest, now);
   else if (account.problem === null) head = balance ? balanceText(balance) : "no limits";
   const stopping = blockingWindows(account, model).map((window) => timedLimit(window, now));
   return { text: [short === null ? head : `${short} ${head}`, ...stopping].join(" · "), tone, accent };

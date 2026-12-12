@@ -5,7 +5,7 @@ import type { FunctionComponent } from "react";
 import { Text, View } from "react-native";
 import type { PullRequestGroup, PullRequestGroupId, PullRequestTone, PullRequestsView } from "../shared/pull-requests";
 import type { Tone } from "../shared/tone";
-import { FitValues, type FooterRowSpec, FooterRows, FooterText, PeekButton } from "./footer";
+import { type FooterRowSpec, FooterRows, FooterText, FooterValues, PeekButton } from "./footer";
 import { readFailure, useLiveState } from "./live-store";
 import { PULL_REQUESTS_SCREEN } from "./pull-requests";
 import { RowCard, SECTION_ICONS } from "./pull-requests-row";
@@ -98,11 +98,10 @@ function createPopover(store: PullRequestsStore, ids: readonly PullRequestGroupI
 
 /** The values of a row standing for `groups`, as one button opening their popover. */
 function peek(item: PluginSidebarItemProps, groups: readonly PullRequestGroup[], Popover: FunctionComponent<PluginPopoverProps>) {
-  return (budget: number) => (
+  return (
     <PeekButton detail={groups.map(({ detail }) => detail).join(" ")} onPress={() => item.openPopover(Popover)}>
-      <FitValues
+      <FooterValues
         theme={item.theme}
-        budget={budget}
         values={groups.flatMap((group) => groupValues(item.theme, group))}
         warning={groups.some(({ partial }) => partial !== null)}
       />
@@ -112,9 +111,9 @@ function peek(item: PluginSidebarItemProps, groups: readonly PullRequestGroup[],
 
 /** A single value, or none, for a row without groups: "all clear", "⚠ GitHub unavailable", nothing while loading. */
 function single(theme: PluginTheme, view: PullRequestsView | null, failed: boolean): FooterRowSpec["trailing"] {
-  if (view) return () => <FooterText theme={theme}>all clear</FooterText>;
+  if (view) return <FooterText theme={theme}>all clear</FooterText>;
   if (!failed) return null;
-  return () => (
+  return (
     <FooterText theme={theme} tone="danger">
       ⚠ GitHub unavailable
     </FooterText>
@@ -122,7 +121,11 @@ function single(theme: PluginTheme, view: PullRequestsView | null, failed: boole
 }
 
 /** Phones: one row, its line "7 mine · 21 to review". */
-function compactTrailing(item: PluginSidebarItemProps, view: PullRequestsView, Popover: FunctionComponent<PluginPopoverProps>) {
+function compactTrailing(
+  item: PluginSidebarItemProps,
+  view: PullRequestsView,
+  Popover: FunctionComponent<PluginPopoverProps>,
+): FooterRowSpec["trailing"] {
   if (view.groups.length === 0) return single(item.theme, view, false);
   const line = view.compact.map(({ text, tone }, index) => (
     // oxlint-disable-next-line react/no-array-index-key -- the parts are a fixed line; " · " repeats
@@ -130,7 +133,7 @@ function compactTrailing(item: PluginSidebarItemProps, view: PullRequestsView, P
       {text}
     </FooterText>
   ));
-  return () => (
+  return (
     <PeekButton detail={view.groups.map(({ detail }) => detail).join(" ")} onPress={() => item.openPopover(Popover)}>
       <Text numberOfLines={1}>{line}</Text>
     </PeekButton>

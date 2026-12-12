@@ -1,11 +1,10 @@
 import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import type { FunctionComponent } from "react";
 import { Text, View } from "react-native";
-import { TONE_RANK } from "../shared/tone";
 import { type AccountView, type Chip, type Summary, UNREADABLE, type UsageView } from "../shared/usage";
 import { AccountMark } from "./account-mark";
 import { brandOf } from "./brands";
-import { FitValues, FooterRows, FooterText, type FooterRowSpec, FooterWarning, PeekButton } from "./footer";
+import { FooterRows, FooterText, type FooterRowSpec, FooterValues, FooterWarning, PeekButton } from "./footer";
 import { useLiveState } from "./live-store";
 import { styles, type Themed, TonedText } from "./ui";
 import { USAGE_SCREEN, UsagePopoverFrame } from "./usage";
@@ -38,20 +37,14 @@ function Note({ theme, note }: Themed & { note: Summary }) {
   );
 }
 
-/** Which chips stay when not all fit: quota to use first, then full, then running out early, then the rest. */
-function chipRank({ accent, tone }: Chip): number {
-  return -(accent ? TONE_RANK.danger + 1 : TONE_RANK[tone]);
-}
-
 /** The chips that fit, else the note standing for them. */
 function Chips({
   theme,
   chips,
   note,
   logo,
-  budget,
   warning,
-}: Themed & { chips: readonly Chip[]; note: Summary | null; logo: boolean; budget: number; warning: boolean }) {
+}: Themed & { chips: readonly Chip[]; note: Summary | null; logo: boolean; warning: boolean }) {
   if (note) {
     return (
       <>
@@ -60,13 +53,8 @@ function Chips({
       </>
     );
   }
-  const values = chips.map((chip) => ({
-    key: chip.accountId,
-    node: <ChipValue theme={theme} chip={chip} logo={logo} />,
-    // A vendor row's chips come in the order to keep them; the Usage row's in vendor order, kept by state.
-    ...(logo ? { rank: chipRank(chip) } : {}),
-  }));
-  return <FitValues theme={theme} budget={budget} values={values} warning={warning} />;
+  const values = chips.map((chip) => ({ key: chip.accountId, node: <ChipValue theme={theme} chip={chip} logo={logo} /> }));
+  return <FooterValues theme={theme} values={values} warning={warning} />;
 }
 
 /** The phone's one statement: "next [logo] tek 57% ↑", the alarm, or "all full · back 3h". */
@@ -92,9 +80,7 @@ function usageFooterRows(item: PluginSidebarItemProps, snapshot: UsageView | nul
   const { theme } = item;
   const usage: FooterRowSpec = { id: "usage", icon: "Gauge", label: "Usage", open: OPEN_USAGE, trailing: null };
   if (!snapshot)
-    return [
-      { ...usage, trailing: failed ? () => <Note theme={theme} note={{ text: UNREADABLE, tone: "danger", accent: false }} /> : null },
-    ];
+    return [{ ...usage, trailing: failed ? <Note theme={theme} note={{ text: UNREADABLE, tone: "danger", accent: false }} /> : null }];
   const { sidebar } = snapshot;
   const compact = item.layout.compact;
   const detail =
@@ -103,7 +89,7 @@ function usageFooterRows(item: PluginSidebarItemProps, snapshot: UsageView | nul
       : sidebar.usage.detail;
   const lead: FooterRowSpec = {
     ...usage,
-    trailing: (budget) => (
+    trailing: (
       <PeekButton detail={detail} onPress={peek}>
         {compact ? (
           <>
@@ -111,14 +97,7 @@ function usageFooterRows(item: PluginSidebarItemProps, snapshot: UsageView | nul
             {sidebar.partial === null ? null : <FooterWarning theme={theme} />}
           </>
         ) : (
-          <Chips
-            theme={theme}
-            chips={sidebar.usage.chips}
-            note={sidebar.usage.note}
-            logo
-            budget={budget}
-            warning={sidebar.partial !== null}
-          />
+          <Chips theme={theme} chips={sidebar.usage.chips} note={sidebar.usage.note} logo warning={sidebar.partial !== null} />
         )}
       </PeekButton>
     ),
@@ -131,9 +110,9 @@ function usageFooterRows(item: PluginSidebarItemProps, snapshot: UsageView | nul
       icon: brandOf(group.vendor, theme).icon,
       label: group.vendor,
       open: OPEN_USAGE,
-      trailing: (budget: number) => (
+      trailing: (
         <PeekButton detail={group.detail} onPress={peek}>
-          <Chips theme={theme} chips={group.chips} note={group.note} logo={false} budget={budget} warning={false} />
+          <Chips theme={theme} chips={group.chips} note={group.note} logo={false} warning={false} />
         </PeekButton>
       ),
     })),

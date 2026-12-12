@@ -1,6 +1,17 @@
-import { DAY_MS } from "../../shared/format";
-import type { Outlook } from "../../shared/usage";
+import { countdown, DAY_MS } from "../../shared/format";
+import { type Outlook, type WindowView, windowState } from "../../shared/usage";
 import type { Account, BankedReset, Window } from "./accounts";
+
+/**
+ * A limit's `windowState`, then the time left where that decides what to do: "9% ↓23h" resetting
+ * with much unused, "full 3h" until it is back. The pill and the footer's chip both say it so.
+ */
+export function timedState({ usedPct, outlook, resetsAt }: Pick<WindowView, "usedPct" | "outlook" | "resetsAt">, now: number): string {
+  const state = windowState({ usedPct, outlook });
+  if (resetsAt === null || (outlook !== "reached" && outlook !== "unused")) return state;
+  const left = countdown(resetsAt - now, { largest: true });
+  return outlook === "reached" ? `${state} ${left}` : `${state}${left}`;
+}
 
 /**
  * A weekly window resetting within this long with at least `UNUSED_PCT` left is about to waste it.
