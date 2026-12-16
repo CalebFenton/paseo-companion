@@ -2,7 +2,7 @@ import { countdown, epoch, joinParts, plural } from "../../shared/format";
 import type { CheckOutTarget, PullRequestBadge, PullRequestRow, PullRequestSectionId, PullRequestsView } from "../../shared/pull-requests";
 import { type Assessed, type Attention, assess } from "./attention";
 import { type BatchKind, type PullRequestSummary, readAnswers } from "./github";
-import { buildGroups } from "./groups";
+import { ACTION_TONES, buildGroups } from "./groups";
 import { type Checkout, findHolder, type WorkspacePlan } from "./workspaces";
 
 /**
@@ -60,15 +60,15 @@ const KINDS: Record<BatchKind, { label: string; missing: string }> = {
   workspaces: { label: "Workspace pull requests", missing: "some of your workspaces' pull requests" },
 };
 
-/** A workspace badge by what its pull request needs; others' that others approved say so instead. */
-const BADGES: Record<Attention["kind"], Pick<PullRequestBadge, "label" | "tone">> = {
-  respond: { label: "reply", tone: "danger" },
-  merge: { label: "merge", tone: "success" },
-  checks: { label: "checks failing", tone: "danger" },
-  approved: { label: "approved", tone: "warning" },
-  stuck: { label: "no reviewer", tone: "warning" },
-  rereview: { label: "re-review", tone: "info" },
-  review: { label: "review", tone: "info" },
+/** A workspace badge's short label by what its pull request needs; tones come from `ACTION_TONES`. */
+const BADGE_LABELS: Record<Attention["kind"], string> = {
+  respond: "reply",
+  merge: "merge",
+  checks: "checks failing",
+  approved: "approved",
+  stuck: "no reviewer",
+  rereview: "re-review",
+  review: "review",
 };
 
 /**
@@ -145,11 +145,12 @@ function reasons(item: Assessed, now: number): (string | null)[] {
   }
 }
 
-function badge(item: Assessed, section: PullRequestSectionId, detail: string, now: number): PullRequestBadge {
+function badge(item: Assessed, section: PullRequestSectionId, row: PullRequestRow, now: number): PullRequestBadge {
   const { attention } = item;
-  if (attention === null) return { label: quiet(item, now), tone: "muted", section, detail };
-  if (section === "optional") return { label: "others approved", tone: "muted", section, detail };
-  return { ...BADGES[attention.kind], section, detail };
+  const base = { section, detail: row.subtitle, title: row.title, repository: row.repository, url: row.url, projectId: row.projectId };
+  if (attention === null) return { label: quiet(item, now), tone: "muted", ...base };
+  if (section === "optional") return { label: "others approved", tone: "muted", ...base };
+  return { label: BADGE_LABELS[attention.kind], tone: ACTION_TONES[attention.kind], ...base };
 }
 
 /** Its place in a stack: the layer below, or those it lands, and the layers above. */
@@ -248,7 +249,7 @@ export function buildPullRequestsView({ plan, checkouts, answers, now }: PullReq
   // The most actionable pull request for a workspace speaks for it.
   const badges: Record<string, PullRequestBadge> = {};
   for (const { section, shown } of grouped) {
-    for (const { item, row } of shown) if (item.workspace) badges[item.workspace.id] ??= badge(item, section.id, row.subtitle, now);
+    for (const { item, row } of shown) if (item.workspace) badges[item.workspace.id] ??= badge(item, section.id, row, now);
   }
   const holding = new Set([
     ...plan.workspaces.map(({ id }) => id),

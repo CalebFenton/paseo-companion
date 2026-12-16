@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { type PluginPopoverProps, type PluginSidebarItemProps, useProjects } from "@getpaseo/plugin/client";
+import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { FunctionComponent } from "react";
 import { Text, View } from "react-native";
@@ -8,7 +8,7 @@ import type { Tone } from "../shared/tone";
 import { type FooterRowSpec, FooterRows, FooterText, FooterValues, PeekButton } from "./footer";
 import { readFailure, useLiveState } from "./live-store";
 import { PULL_REQUESTS_SCREEN } from "./pull-requests";
-import { RowCard, SECTION_ICONS } from "./pull-requests-row";
+import { pullRequestToneColor, RowCard, SECTION_ICONS, useProjectsById } from "./pull-requests-row";
 import type { PullRequestsStore } from "./pull-requests-store";
 import { PopoverFrame, SectionHeading, styles } from "./ui";
 
@@ -22,8 +22,7 @@ const GROUP_ICONS: Record<PullRequestGroupId, FooterRowSpec["icon"]> = { mine: "
 /** A badge tone as footer text: calm muted, the viewer's review to give in the foreground color, merge ready in green. */
 function toned(theme: PluginTheme, tone: PullRequestTone): { tone: Tone; color?: string } {
   if (tone === "danger" || tone === "warning") return { tone };
-  if (tone === "success") return { tone: "ok", color: theme.colors.statusSuccess };
-  return tone === "info" ? { tone: "ok", color: theme.colors.foreground } : { tone: "ok" };
+  return { tone: "ok", color: pullRequestToneColor(theme, tone, theme.colors.foregroundMuted) };
 }
 
 /** A group's segments with their section icons, then its note. */
@@ -34,7 +33,7 @@ function groupValues(theme: PluginTheme, group: PullRequestGroup) {
       key: section,
       node: (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-          <Icon name={SECTION_ICONS[section]} size={12} color={style.color ?? theme.colors.foregroundMuted} />
+          <Icon name={SECTION_ICONS[section]} size={12} color={pullRequestToneColor(theme, tone, theme.colors.foregroundMuted)} />
           <FooterText theme={theme} {...style}>
             {String(count)}
           </FooterText>
@@ -65,8 +64,7 @@ function createPopover(store: PullRequestsStore, ids: readonly PullRequestGroupI
   return function PullRequestsPopover(props: PluginPopoverProps) {
     const { theme, layout } = props;
     const view = useLiveState(store).snapshot?.view ?? null;
-    const projectList = useProjects();
-    const projects = new Map(projectList.map((project) => [project.id, project]));
+    const projects = useProjectsById();
     const s = styles(theme);
     const wanted = new Set(
       (view?.groups ?? []).filter(({ id }) => ids.includes(id)).flatMap(({ segments }) => segments.map(({ section }) => section)),

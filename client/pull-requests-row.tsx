@@ -1,9 +1,10 @@
-import { openExternalUrl, type PluginSurfaceProps, type ProjectRef } from "@getpaseo/plugin/client";
+import type { PluginTheme } from "@getpaseo/plugin";
+import { openExternalUrl, type PluginSurfaceProps, type ProjectRef, useProjects } from "@getpaseo/plugin/client";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { errorMessage } from "../shared/format";
-import type { PullRequestRow, PullRequestSectionId } from "../shared/pull-requests";
+import type { PullRequestRow, PullRequestSectionId, PullRequestTone } from "../shared/pull-requests";
 import type { PullRequestsStore } from "./pull-requests-store";
 import { styles } from "./ui";
 
@@ -19,6 +20,27 @@ export const SECTION_ICONS: Record<PullRequestSectionId, string> = {
   optional: "CheckCheck",
   waiting: "Hourglass",
 };
+
+/** Theme color for a pull-request badge or footer segment tone. */
+export function pullRequestToneColor(theme: PluginTheme, tone: PullRequestTone, muted: string): string {
+  switch (tone) {
+    case "danger":
+      return theme.colors.statusDanger;
+    case "warning":
+      return theme.colors.statusWarning;
+    case "success":
+      return theme.colors.statusSuccess;
+    case "info":
+      return theme.colors.foreground;
+    case "muted":
+      return muted;
+  }
+}
+
+/** Paseo projects keyed by id, for rendering each pull request's project icon. */
+export function useProjectsById(): ReadonlyMap<string, ProjectRef> {
+  return new Map(useProjects().map((project) => [project.id, project]));
+}
 
 const APPROVAL_ICONS: Record<NonNullable<PullRequestRow["approval"]>, { icon: string; label: string }> = {
   approved: { icon: "CircleCheck", label: "Approved" },

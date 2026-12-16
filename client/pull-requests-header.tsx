@@ -1,4 +1,3 @@
-import type { PluginTheme } from "@getpaseo/plugin";
 import {
   openExternalUrl,
   type PluginButton,
@@ -6,68 +5,45 @@ import {
   type PluginButtonIconProps,
   type PluginButtonRegistration,
   type PluginClientContext,
-  useProjects,
 } from "@getpaseo/plugin/client";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { errorMessage } from "../shared/format";
-import type { PullRequestBadge, PullRequestRow, PullRequestTone, PullRequestsView } from "../shared/pull-requests";
+import type { PullRequestBadge } from "../shared/pull-requests";
 import { useLiveState } from "./live-store";
 import { PULL_REQUESTS_SCREEN } from "./pull-requests";
-import { SECTION_ICONS } from "./pull-requests-row";
+import { pullRequestToneColor, SECTION_ICONS, useProjectsById } from "./pull-requests-row";
 import type { PullRequestsStore } from "./pull-requests-store";
 import { PopoverFrame, styles } from "./ui";
 
 const HEADER_BUTTON_ID = "pull-request";
 
-function badgeColor(theme: PluginTheme, tone: PullRequestTone, fallback: string): string {
-  switch (tone) {
-    case "danger":
-      return theme.colors.statusDanger;
-    case "warning":
-      return theme.colors.statusWarning;
-    case "success":
-      return theme.colors.statusSuccess;
-    case "info":
-      return theme.colors.foreground;
-    case "muted":
-      return fallback;
-  }
-}
-
-function findWorkspaceRow(view: PullRequestsView | null, workspaceId: string): PullRequestRow | null {
-  if (!view) return null;
-  for (const section of view.sections) {
-    for (const row of section.rows) if (row.workspaceId === workspaceId) return row;
-    for (const row of section.folded?.rows ?? []) if (row.workspaceId === workspaceId) return row;
-  }
-  return null;
-}
-
 function createWorkspacePopover(client: PluginClientContext, store: PullRequestsStore) {
   return function WorkspacePullRequestPopover(props: PluginButtonContentProps) {
     const { theme, layout, workspaceId } = props;
-    const view = useLiveState(store).snapshot?.view ?? null;
-    const projectList = useProjects();
+    const badge = useLiveState(store).snapshot?.view?.badges[workspaceId] ?? null;
+    const projects = useProjectsById();
     const [failure, setFailure] = useState<string | null>(null);
-    const badge = view?.badges[workspaceId] ?? null;
-    const row = findWorkspaceRow(view, workspaceId);
     const s = styles(theme);
-    if (!badge || !row) return null;
-    const project = row.projectId === null ? undefined : projectList.find((item) => item.id === row.projectId);
-    const openOnGitHub = () => void openExternalUrl(row.url).catch((error: unknown) => setFailure(errorMessage(error)));
+    if (!badge) return null;
+    const project = badge.projectId === null ? undefined : projects.get(badge.projectId);
+    const openOnGitHub = () => void openExternalUrl(badge.url).catch((error: unknown) => setFailure(errorMessage(error)));
     const header = (
       <View style={s.row}>
         <View style={{ ...s.label, flexShrink: 1 }}>
           {project ? <ProjectIcon project={project} size={14} /> : null}
-          <Icon name={SECTION_ICONS[badge.section]} size={14} color={badgeColor(theme, badge.tone, theme.colors.foregroundMuted)} />
+          <Icon
+            name={SECTION_ICONS[badge.section]}
+            size={14}
+            color={pullRequestToneColor(theme, badge.tone, theme.colors.foregroundMuted)}
+          />
           <Text style={{ ...s.strong, flexShrink: 1 }} numberOfLines={1}>
             {badge.label}
           </Text>
         </View>
         <Text style={s.muted} numberOfLines={1}>
-          {row.repository}
+          {badge.repository}
         </Text>
       </View>
     );
@@ -85,8 +61,8 @@ function createWorkspacePopover(client: PluginClientContext, store: PullRequests
         }}
       >
         <View style={{ gap: 6 }}>
-          <Text style={s.strong}>{row.title}</Text>
-          <Text style={s.muted}>{row.subtitle}</Text>
+          <Text style={s.strong}>{badge.title}</Text>
+          <Text style={s.muted}>{badge.detail}</Text>
           {failure ? <Text style={s.problem}>{failure}</Text> : null}
           <Pressable
             accessibilityRole="link"
@@ -104,7 +80,7 @@ function createWorkspacePopover(client: PluginClientContext, store: PullRequests
 
 function headerIcon(badge: PullRequestBadge) {
   return function PullRequestHeaderIcon({ theme, size, color }: PluginButtonIconProps) {
-    return <Icon name={SECTION_ICONS[badge.section]} size={size} color={badgeColor(theme, badge.tone, color)} />;
+    return <Icon name={SECTION_ICONS[badge.section]} size={size} color={pullRequestToneColor(theme, badge.tone, color)} />;
   };
 }
 

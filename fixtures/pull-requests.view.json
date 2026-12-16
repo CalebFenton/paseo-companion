@@ -626,127 +626,211 @@
         "label": "merge",
         "tone": "success",
         "section": "merge",
-        "detail": "approved · #102"
+        "detail": "approved · #102",
+        "title": "pin-aws-profile",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/102",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_04": {
         "label": "merge",
         "tone": "success",
         "section": "merge",
-        "detail": "↑#105 · #104"
+        "detail": "↑#105 · #104",
+        "title": "split-parser",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/104",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_09": {
         "label": "merge",
         "tone": "success",
         "section": "merge",
-        "detail": "approved · lands ↓#108 · #109"
+        "detail": "approved · lands ↓#108 · #109",
+        "title": "native-2",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/109",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_12": {
         "label": "merge",
         "tone": "success",
         "section": "merge",
-        "detail": "approved · #102"
+        "detail": "approved · #102",
+        "title": "pin-aws-profile-2",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/102",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_29": {
         "label": "merge",
         "tone": "success",
         "section": "merge",
-        "detail": "approved · #119"
+        "detail": "approved · #119",
+        "title": "release-fix",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/119",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_03": {
         "label": "approved",
         "tone": "warning",
         "section": "approved",
-        "detail": "has merge conflicts · #103"
+        "detail": "has merge conflicts · #103",
+        "title": "rename-queue",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/103",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_05": {
         "label": "approved",
         "tone": "warning",
         "section": "approved",
-        "detail": "↓#104 · #105"
+        "detail": "↓#104 · #105",
+        "title": "lazy-headers",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/105",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_06": {
         "label": "approved",
         "tone": "warning",
         "section": "approved",
-        "detail": "↓#90 was merged; pick a new base branch · #106"
+        "detail": "↓#90 was merged; pick a new base branch · #106",
+        "title": "cache-headers",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/106",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_01": {
         "label": "reply",
         "tone": "danger",
         "section": "respond",
-        "detail": "1 open thread · 1 new review · 1 new comment · #101"
+        "detail": "1 open thread · 1 new review · 1 new comment · #101",
+        "title": "retry-uploads",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/101",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_16": {
         "label": "no reviewer",
         "tone": "warning",
         "section": "stuck",
-        "detail": "no reviewer asked for 5d · #115"
+        "detail": "no reviewer asked for 5d · #115",
+        "title": "behind",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/115",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_07": {
         "label": "re-review",
         "tone": "info",
         "section": "rereview",
-        "detail": "new commits · 1 reply · by alice · #107"
+        "detail": "new commits · 1 reply · by alice · #107",
+        "title": "review-exports",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/107",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_24": {
         "label": "re-review",
         "tone": "info",
         "section": "rereview",
-        "detail": "new commits · asked again · by judy · #205"
+        "detail": "new commits · asked again · by judy · #205",
+        "title": "review-205",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/205",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_23": {
         "label": "review",
         "tone": "info",
         "section": "review",
-        "detail": "waiting 5d · by heidi · #204"
+        "detail": "waiting 5d · by heidi · #204",
+        "title": "review-204",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/204",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_26": {
         "label": "review",
         "tone": "info",
         "section": "review",
-        "detail": "waiting 2d · by ivan · #206"
+        "detail": "waiting 2d · by ivan · #206",
+        "title": "review-206",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/206",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_11": {
         "label": "review",
         "tone": "info",
         "section": "review",
-        "detail": "waiting 1d · by alice · #111"
+        "detail": "waiting 1d · by alice · #111",
+        "title": "review-thumbnails",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/111",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_08": {
         "label": "approved",
         "tone": "muted",
         "section": "waiting",
-        "detail": "approved · ↑#109 · #108"
+        "detail": "approved · ↑#109 · #108",
+        "title": "native-1",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/108",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_13": {
         "label": "waiting 5d",
         "tone": "muted",
         "section": "waiting",
-        "detail": "waiting 5d · #112"
+        "detail": "waiting 5d · #112",
+        "title": "waiting",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/112",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_14": {
         "label": "draft",
         "tone": "muted",
         "section": "waiting",
-        "detail": "draft · #113"
+        "detail": "draft · #113",
+        "title": "draft",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/113",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_15": {
         "label": "waiting 5d",
         "tone": "muted",
         "section": "waiting",
-        "detail": "waiting 5d · #114"
+        "detail": "waiting 5d · #114",
+        "title": "checks",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/114",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_30": {
         "label": "you approved",
         "tone": "muted",
         "section": "waiting",
-        "detail": "you approved · by bob · #120"
+        "detail": "you approved · by bob · #120",
+        "title": "review-bobs",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/120",
+        "projectId": "remote:github.com/Acme/app"
       },
       "wks_31": {
         "label": "waiting 5d",
         "tone": "muted",
         "section": "waiting",
-        "detail": "waiting 5d · #112"
+        "detail": "waiting 5d · #112",
+        "title": "checked-out-then-moved",
+        "repository": "acme/app",
+        "url": "https://github.com/acme/app/pull/112",
+        "projectId": "remote:github.com/Acme/app"
       }
     },
     "summary": "32 pull requests need you · 2 approved without you · 6 waiting on others · 23 workspaces with a pull request · Paseo is still reading 1 workspace",

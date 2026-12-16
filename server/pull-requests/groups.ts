@@ -1,6 +1,6 @@
 import { countdown, DAY_MS, epoch } from "../../shared/format";
 import type { PullRequestGroupId, PullRequestSectionId, PullRequestTone, PullRequestsView } from "../../shared/pull-requests";
-import type { Assessed } from "./attention";
+import type { Assessed, Attention } from "./attention";
 import type { BatchKind } from "./github";
 
 /** A review request older than this turns the note to warning. */
@@ -9,10 +9,20 @@ const OLD_REQUEST_MS = 2 * DAY_MS;
 /** Of a group's segment tones, the one that speaks for it on phones: the most urgent. */
 const URGENCY: Record<PullRequestTone, number> = { muted: 0, info: 1, success: 2, warning: 3, danger: 4 };
 
+/** The tone of each actionable pull-request kind, shared by workspace badges and footer groups. */
+export const ACTION_TONES: Record<Attention["kind"], PullRequestTone> = {
+  respond: "danger",
+  merge: "success",
+  checks: "danger",
+  approved: "warning",
+  stuck: "warning",
+  rereview: "info",
+  review: "info",
+};
+
 /**
  * The footer's groups: the viewer's own pull requests, then others' asking for a review. Each
- * lists its sections in the screen's order, with the tone of their workspace badges, and the reads
- * whose failure leaves pull requests out of it.
+ * lists its sections in the screen's order and the reads whose failure leaves pull requests out of it.
  */
 const GROUPS: readonly {
   id: PullRequestGroupId;
@@ -20,7 +30,7 @@ const GROUPS: readonly {
   /** Its count's word on phones: "7 mine". */
   short: string;
   kinds: readonly BatchKind[];
-  sections: Partial<Record<PullRequestSectionId, { tone: PullRequestTone; words: string }>>;
+  sections: Partial<Record<Attention["kind"], string>>;
 }[] = [
   {
     id: "mine",
@@ -28,11 +38,11 @@ const GROUPS: readonly {
     short: "mine",
     kinds: ["authored", "workspaces"],
     sections: {
-      merge: { tone: "success", words: "ready to merge" },
-      approved: { tone: "warning", words: "approved but can't merge yet" },
-      respond: { tone: "danger", words: "to respond to" },
-      checks: { tone: "danger", words: "with failing checks" },
-      stuck: { tone: "warning", words: "stuck" },
+      merge: "ready to merge",
+      approved: "approved but can't merge yet",
+      respond: "to respond to",
+      checks: "with failing checks",
+      stuck: "stuck",
     },
   },
   {
@@ -41,8 +51,8 @@ const GROUPS: readonly {
     short: "to review",
     kinds: ["reviewRequests"],
     sections: {
-      rereview: { tone: "info", words: "to re-review" },
-      review: { tone: "info", words: "to review" },
+      rereview: "to re-review",
+      review: "to review",
     },
   },
 ];
@@ -76,8 +86,10 @@ export function buildGroups(
 ): Pick<PullRequestsView, "groups" | "compact"> {
   const built = GROUPS.map(({ id, label, short, kinds, sections: own }) => {
     const mine = sections.flatMap((section) => {
-      const shape = own[section.id];
-      return shape ? [{ ...section, ...shape }] : [];
+      const kind = section.id;
+      if (kind === "optional" || kind === "waiting") return [];
+      const words = own[kind];
+      return words === undefined ? [] : [{ ...section, tone: ACTION_TONES[kind], words }];
     });
     const segments = mine.map(({ id: section, items, tone, words }) => ({
       section,

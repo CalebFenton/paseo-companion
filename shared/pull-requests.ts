@@ -55,15 +55,22 @@ const sectionSchema = z.object({
 const badgeToneSchema = z.enum(["muted", "success", "warning", "danger", "info"]);
 export type PullRequestTone = z.infer<typeof badgeToneSchema>;
 
-/** A workspace's pull request at a glance, on its sidebar row. */
+/** A workspace's pull request at a glance, on its sidebar row and header button popover. */
 const badgeSchema = z.object({
   /** What it needs, in a word or two: "reply", "merge", "no reviewer", "waiting 3d". */
   label: z.string(),
   tone: badgeToneSchema,
   /** The list's section holding it, whose icon the badge shows. */
   section: sectionIdSchema,
-  /** For screen readers and the tooltip: "#1796 · 2 open threads · approved". */
+  /** For screen readers, the tooltip, and popover subtitle: "#1796 · 2 open threads · approved". */
   detail: z.string(),
+  /** The workspace's name, else the pull request's title. */
+  title: z.string(),
+  /** "owner/name". */
+  repository: z.string(),
+  url: z.string(),
+  /** The Paseo project cloning this repository, for rendering its project icon; null when none. */
+  projectId: z.string().nullable(),
 });
 export type PullRequestBadge = z.infer<typeof badgeSchema>;
 

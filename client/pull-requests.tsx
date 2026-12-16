@@ -3,7 +3,6 @@ import {
   type PluginSidebarViewProps,
   type PluginSurfaceProps,
   type PluginWorkspaceRowBadgeItemProps,
-  useProjects,
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, WorkspaceRowBadge } from "@getpaseo/plugin/client/ui";
@@ -11,7 +10,7 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } fro
 import { type LayoutChangeEvent, Pressable, type ScrollView as NativeScrollView, Text, View } from "react-native";
 import type { PullRequestRow, PullRequestSectionId, PullRequestsView } from "../shared/pull-requests";
 import { readFailure, useLiveState } from "./live-store";
-import { Fold, RowCard, type RowProps, SECTION_ICONS } from "./pull-requests-row";
+import { Fold, RowCard, type RowProps, SECTION_ICONS, useProjectsById } from "./pull-requests-row";
 import type { PullRequestsStore } from "./pull-requests-store";
 import { Page, pagePadding, ReadStatus, SectionHeading, styles, type Themed } from "./ui";
 
@@ -121,12 +120,11 @@ interface ListProps extends Pick<PluginSurfaceProps, "theme"> {
 /** The daemon's pull request view: the read's age and problems, then its sections, filtered as typed. */
 function PullRequestsList({ store, theme, openWorkspace, compact, onSectionLayout }: ListProps) {
   const state = useLiveState(store);
-  const projectList = useProjects();
+  const projects = useProjectsById();
   const [filter, setFilter] = useState("");
   const view = state.snapshot?.view ?? null;
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
   const sections = matchingSections(view?.sections ?? [], words);
-  const projects = new Map(projectList.map((project) => [project.id, project]));
   const rowProps = { theme, projects, openWorkspace, checkOut: store.checkOut, compact };
   return (
     <>
