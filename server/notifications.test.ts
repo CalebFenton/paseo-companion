@@ -18,6 +18,17 @@ const prFixture = z
   .object({ view: z.custom<PullRequestsView>() })
   .parse(JSON.parse(readFileSync(new URL("../fixtures/pull-requests.view.json", import.meta.url), "utf8"))).view;
 
+function createRecordingSink() {
+  const sent: PluginNotificationSendInput[] = [];
+  const sink: PluginNotifications = {
+    send: async (input) => {
+      sent.push(input);
+      return { status: "sent", notificationId: `n-${sent.length}` };
+    },
+  };
+  return { sent, sink };
+}
+
 describe("notifications", () => {
   it("extracts unused, redeem, and reached alerts from a usage view", () => {
     const alerts = usageNotifications(usageFixture, usageNow);
@@ -47,13 +58,7 @@ describe("notifications", () => {
       detail: "/srv/data is 88% full: 400 GB free of 3.5 TB.",
     };
     const danger: SystemAlert = { ...warn, tone: "danger", text: "96% · 120 GB free" };
-    const sent: PluginNotificationSendInput[] = [];
-    const sink: PluginNotifications = {
-      send: async (input) => {
-        sent.push(input);
-        return { status: "sent", notificationId: `n-${sent.length}` };
-      },
-    };
+    const { sent, sink } = createRecordingSink();
     const notifier = createNotifier(sink, () => true);
 
     // Baseline never fires.
@@ -75,13 +80,7 @@ describe("notifications", () => {
   });
 
   it("respects category enable toggles without replaying suppressed events later", () => {
-    const sent: PluginNotificationSendInput[] = [];
-    const sink: PluginNotifications = {
-      send: async (input) => {
-        sent.push(input);
-        return { status: "sent", notificationId: "n-1" };
-      },
-    };
+    const { sent, sink } = createRecordingSink();
     let enabled = false;
     const notifier = createNotifier(sink, () => enabled);
     notifier.notify("usage", new Map());
@@ -101,13 +100,7 @@ describe("notifications", () => {
   });
 
   it("waits for saved settings before delivering early startup transitions", async () => {
-    const sent: PluginNotificationSendInput[] = [];
-    const sink: PluginNotifications = {
-      send: async (input) => {
-        sent.push(input);
-        return { status: "sent", notificationId: "n-1" };
-      },
-    };
+    const { sent, sink } = createRecordingSink();
     let enabled = true;
     const gate = Promise.withResolvers<void>();
     const notifier = createNotifier(sink, () => enabled, gate.promise);
