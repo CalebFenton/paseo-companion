@@ -130,7 +130,7 @@ function HostSections({ theme }: Pick<PluginSurfaceProps, "theme">) {
 }
 
 /** Settings → Plugins → paseo-companion. Device display preferences plus host-wide tool and notification switches. */
-export function UsageSettings({ theme }: PluginSurfaceProps) {
+export function CompanionSettings({ theme }: PluginSurfaceProps) {
   return (
     <View style={{ gap: 16 }}>
       <DisplaySection theme={theme} />

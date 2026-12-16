@@ -10,7 +10,7 @@ import { createSystemStore } from "./client/system-store";
 import { createUsagePage } from "./client/usage";
 import { createUsageFooter } from "./client/usage-footer";
 import { createUsagePill } from "./client/usage-pill";
-import { UsageSettings } from "./client/usage-settings";
+import { CompanionSettings } from "./client/settings";
 import { createUsageStore } from "./client/usage-store";
 import { PULL_REQUESTS_SCREEN } from "./shared/pull-requests";
 import { SYSTEM_SCREEN } from "./shared/system";
@@ -77,7 +77,7 @@ export default function contribute(client: PluginClientContext) {
       },
     ]),
     client.addComposerPillItem({ id: "usage", title: "Usage", Component: createUsagePill(usage) }),
-    client.addSettingsScreen({ id: USAGE_SCREEN, title: "Companion", icon: "Gauge", Component: UsageSettings }),
+    client.addSettingsScreen({ id: USAGE_SCREEN, title: "Companion", icon: "Gauge", Component: CompanionSettings }),
     client.addWorkspaceRowBadgeItem({
       id: "pull-request",
       title: "Pull request",
