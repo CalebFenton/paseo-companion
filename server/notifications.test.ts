@@ -99,4 +99,26 @@ describe("notifications", () => {
     );
     expect(sent.map((item) => item.key)).toStrictEqual(["k2"]);
   });
+
+  it("waits for saved settings before delivering early startup transitions", async () => {
+    const sent: PluginNotificationSendInput[] = [];
+    const sink: PluginNotifications = {
+      send: async (input) => {
+        sent.push(input);
+        return { status: "sent", notificationId: "n-1" };
+      },
+    };
+    let enabled = true;
+    const gate = Promise.withResolvers<void>();
+    const notifier = createNotifier(sink, () => enabled, gate.promise);
+
+    notifier.notify("system", new Map());
+    notifier.notify("system", new Map([["k1", { key: "k1", title: "Disk", body: "Full" }]]));
+    expect(sent).toStrictEqual([]);
+
+    enabled = false;
+    gate.resolve();
+    await Promise.resolve();
+    expect(sent).toStrictEqual([]);
+  });
 });

@@ -19,7 +19,7 @@ interface ChartSpec {
 
 export const CPU_LEVELS: Levels = [80, 95];
 export const MEMORY_LEVELS: Levels = [80, 90];
-const PRESSURE_LEVELS: Levels = [10, 40];
+export const PRESSURE_LEVELS: Levels = [10, 40];
 
 const CHARTS: ChartSpec[] = [
   {

@@ -19,6 +19,7 @@ async function readMounts(): Promise<Mount[]> {
 export function createFilesystemReader({ attempt }: Failures, signal: AbortSignal) {
   const filesystems = new Map<string, Filesystem>();
   let statting = false;
+  let initialReadDone = false;
   /** Mounts whose statfs has not returned. */
   const pending = new Set<string>();
 
@@ -26,7 +27,8 @@ export function createFilesystemReader({ attempt }: Failures, signal: AbortSigna
   const statMount = async (mount: Mount) => {
     try {
       const stats = await statfs(mount.path);
-      filesystems.set(mount.path, { ...mount, at: Date.now(), stats });
+      if (stats.blocks > 0) filesystems.set(mount.path, { ...mount, at: Date.now(), stats });
+      else filesystems.delete(mount.path);
     } catch {
       filesystems.delete(mount.path);
     } finally {
@@ -52,7 +54,8 @@ export function createFilesystemReader({ attempt }: Failures, signal: AbortSigna
       }
     });
     statting = false;
+    initialReadDone = true;
   };
 
-  return { read: statAll, list: () => [...filesystems.values()] };
+  return { read: statAll, list: () => [...filesystems.values()], ready: () => initialReadDone };
 }

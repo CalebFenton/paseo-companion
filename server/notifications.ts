@@ -89,23 +89,34 @@ export function systemNotifications(host: string, list: readonly SystemAlert[]):
 
 /**
  * Sends notifications only on state transitions after an initial baseline snapshot has been seen,
- * so starting or reloading the plugin never replays already-active alerts.
+ * so starting or reloading the plugin never replays already-active alerts. When `ready` is given,
+ * delivery waits for saved settings to load before checking `isEnabled`.
  */
-export function createNotifier(notifications: PluginNotifications, isEnabled: (category: NotificationCategory) => boolean) {
+export function createNotifier(
+  notifications: PluginNotifications,
+  isEnabled: (category: NotificationCategory) => boolean,
+  ready?: Promise<unknown>,
+) {
   const baselines = new Map<NotificationCategory, Set<string>>();
 
-  const notify = (category: NotificationCategory, active: ReadonlyMap<string, PluginNotificationSendInput>): void => {
-    const previous = baselines.get(category);
-    const nextKeys = new Set(active.keys());
-    baselines.set(category, nextKeys);
-    // First snapshot establishes baseline only.
-    if (previous === undefined || !isEnabled(category)) return;
-    for (const [key, payload] of active) {
-      if (previous.has(key)) continue;
+  const send = (category: NotificationCategory, payloads: readonly PluginNotificationSendInput[]): void => {
+    if (!isEnabled(category)) return;
+    for (const payload of payloads) {
       void notifications.send(payload).catch((error: unknown) => {
         console.error(`notifications (${category}): send failed`, error);
       });
     }
+  };
+
+  const notify = (category: NotificationCategory, active: ReadonlyMap<string, PluginNotificationSendInput>): void => {
+    const previous = baselines.get(category);
+    baselines.set(category, new Set(active.keys()));
+    // First snapshot establishes baseline only.
+    if (previous === undefined) return;
+    const added = [...active].flatMap(([key, payload]) => (previous.has(key) ? [] : [payload]));
+    if (added.length === 0) return;
+    if (ready) void ready.then(() => send(category, added));
+    else send(category, added);
   };
 
   return { notify };

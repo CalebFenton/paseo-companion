@@ -1,6 +1,7 @@
 import { MINUTE_MS } from "../../shared/format";
 import type { AlertKind, SystemAlert } from "../../shared/system";
 import { TONE_RANK, type Tone, worstTone } from "../../shared/tone";
+import { PRESSURE_LEVELS } from "./charts";
 import type { Filesystem } from "./mounts";
 import type { Sample } from "./proc";
 import { bytes, formatPercent, type Levels, toneOf, twoFigures } from "./readings";
@@ -10,11 +11,10 @@ export const FULL_LEVELS: Levels = [85, 95];
 /** A filesystem's alert clears below this, so one hovering at 85% does not come and go. */
 const FULL_CLEAR = 83;
 /** The 60 s `full` stall average from which a pressure alert starts, and below which it clears. */
-const PRESSURE_START = 10;
+const [PRESSURE_START] = PRESSURE_LEVELS;
 const PRESSURE_CLEAR = 5;
 /** How long a pressure reading stays past its start or clear level before the alert changes. */
 export const PRESSURE_HOLD_MS = 2 * MINUTE_MS;
-const PRESSURE_LEVELS: Levels = [PRESSURE_START, 40];
 const LABEL_LENGTH = 16;
 
 type PressureKind = Exclude<AlertKind, "filesystem">;
@@ -93,6 +93,7 @@ export function nextAlerts(previous: AlertState, { latest, filesystems, now }: A
   return {
     filesystems: filesystems
       .filter((filesystem) => {
+        if (filesystem.stats.blocks <= 0) return false;
         const full = fullness(filesystem);
         return full >= FULL_LEVELS[0] || (previous.filesystems.includes(filesystem.path) && full >= FULL_CLEAR);
       })
@@ -158,7 +159,7 @@ function pressureAlert(kind: PressureKind, { some, full }: { some: number; full:
 /** The alerts that are up, worded, worst first: danger before warning, then the fuller filesystem, then pressure. */
 export function describeAlerts(state: AlertState, { latest, filesystems }: Omit<AlertReadings, "now">): SystemAlert[] {
   const filesystemAlerts = filesystems
-    .filter(({ path }) => state.filesystems.includes(path))
+    .filter(({ path, stats }) => stats.blocks > 0 && state.filesystems.includes(path))
     .toSorted((first, second) => fullness(second) - fullness(first))
     .map((filesystem) => filesystemAlert(filesystem));
   const pressureAlerts = (["memory-pressure", "io-pressure"] as const).flatMap((kind) => {

@@ -23,7 +23,7 @@ export default function contribute(server: PluginServerContext) {
     console.error("Reading companion settings failed", error);
   });
   const stopSettings = settingsHandle.subscribe(applySettings);
-  const notifier = createNotifier(server.notifications, (category) => settings.notifications[category]);
+  const notifier = createNotifier(server.notifications, (category) => settings.notifications[category], settingsReady);
 
   // Each read that settles publishes, so a forced refresh or a turn's reread reaches every subscriber.
   const usage = createUsageHandler(

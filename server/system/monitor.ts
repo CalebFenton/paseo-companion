@@ -111,7 +111,7 @@ export function createSystemMonitor(sampled: () => void, onAlerts?: (host: strin
       latest = measure(before, counters);
       const mounts = filesystems.list();
       alerts = nextAlerts(alerts, { latest, filesystems: mounts, now: latest.at });
-      onAlerts?.(host, describeAlerts(alerts, { latest, filesystems: mounts }));
+      if (filesystems.ready()) onAlerts?.(host, describeAlerts(alerts, { latest, filesystems: mounts }));
       const closed = history.add(latest.at, pointOf(latest));
       if (!closed) return;
       await attempt("history", async () => {
