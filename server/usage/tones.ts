@@ -1,7 +1,7 @@
 import { balanceToneFromRemaining, type UsageWindow } from "@getpaseo/plugin/server/usage";
 import { type Tone, worstTone } from "../../shared/tone";
 
-export const SDK_TONE: Record<NonNullable<UsageWindow["tone"]>, Tone> = {
+const SDK_TONE: Record<NonNullable<UsageWindow["tone"]>, Tone> = {
   default: "ok",
   ok: "ok",
   warning: "warning",
@@ -22,7 +22,8 @@ export function toneOf(base: Tone, status: string | undefined): Tone {
   return status === "warning" ? worstTone([base, "warning"]) : base;
 }
 
-/** Tone for a balance: by its share used, or, without a limit, only by whether it ran out. */
-export function balanceTone(usedPct: number | null, remaining: number | null | undefined): Tone {
-  return usedPct === null ? SDK_TONE[balanceToneFromRemaining(remaining) ?? "default"] : usageTone(usedPct);
+/** Tone for a balance: by its share used, else an explicit SDK tone or whether it ran out. */
+export function balanceTone(usedPct: number | null, remaining: number | null | undefined, fallback?: UsageWindow["tone"]): Tone {
+  if (usedPct !== null) return usageTone(usedPct);
+  return SDK_TONE[fallback ?? balanceToneFromRemaining(remaining) ?? "default"];
 }

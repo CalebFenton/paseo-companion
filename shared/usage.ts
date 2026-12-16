@@ -1,7 +1,9 @@
-import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
+import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { percent } from "./format.ts";
 import { toneSchema } from "./tone.ts";
+
+export const USAGE_SCREEN = "usage";
 
 export const balanceUnitSchema = z.enum(["usd", "credits", "requests", "tokens"]);
 export type BalanceUnit = z.infer<typeof balanceUnitSchema>;
@@ -106,6 +108,11 @@ export type AccountView = z.infer<typeof accountSchema>;
 
 const OUTLOOK_MARK: Record<Outlook, string> = { unused: " ↓", runsOut: " ↑", reached: "", onTrack: "" };
 
+/** The account's fullest weekly limit, if it has one. */
+export function fullestWeeklyOf(account: Pick<AccountView, "windows" | "fullestWeekly">): WindowView | undefined {
+  return account.windows.find((window) => window.id === account.fullestWeekly);
+}
+
 /** A limit's state after its name: "43%"; "57% ↑" on pace to run out early; "25% ↓" resetting soon with much unused; "full" reached. */
 export function windowState({ usedPct, outlook }: Pick<WindowView, "usedPct" | "outlook">): string {
   return outlook === "reached" ? "full" : `${percent(usedPct)}${OUTLOOK_MARK[outlook]}`;
@@ -198,15 +205,6 @@ const usageViewSchema = z.object({
   errors: z.array(z.object({ source: z.string(), message: z.string(), profile: z.string().optional() })),
 });
 export type UsageView = z.output<typeof usageViewSchema>;
-
-/** How account cards word a reset: time left, "4d 9h", or the device's local time, "Tue 2:40 PM". */
-const resetTimesSchema = z.enum(["countdown", "clock"]);
-export type ResetTimes = z.infer<typeof resetTimesSchema>;
-
-const displaySettingsSchema = z.object({ resetTimes: resetTimesSchema.default("countdown") });
-
-/** Kept per device: a phone and a desktop may want resets worded differently. */
-export const displaySettings = defineSettings({ id: "display", scope: "device", version: 1, schema: displaySettingsSchema });
 
 export const usageRpc = defineRpc({
   name: "usage.view",

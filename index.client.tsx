@@ -1,17 +1,20 @@
 import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } from "@getpaseo/plugin/client";
 import type { FunctionComponent } from "react";
-import { createPullRequestBadge, createPullRequestsPage, createPullRequestsSidebar, PULL_REQUESTS_SCREEN } from "./client/pull-requests";
+import { createPullRequestBadge, createPullRequestsPage, createPullRequestsSidebar } from "./client/pull-requests";
 import { createPullRequestsFooter } from "./client/pull-requests-footer";
 import { syncPullRequestHeaderButtons } from "./client/pull-requests-header";
 import { createPullRequestsStore } from "./client/pull-requests-store";
-import { createSystemPage, SYSTEM_SCREEN } from "./client/system";
+import { createSystemPage } from "./client/system";
 import { createSystemFooter } from "./client/system-footer";
 import { createSystemStore } from "./client/system-store";
-import { createUsagePage, USAGE_SCREEN } from "./client/usage";
+import { createUsagePage } from "./client/usage";
 import { createUsageFooter } from "./client/usage-footer";
 import { createUsagePill } from "./client/usage-pill";
 import { UsageSettings } from "./client/usage-settings";
 import { createUsageStore } from "./client/usage-store";
+import { PULL_REQUESTS_SCREEN } from "./shared/pull-requests";
+import { SYSTEM_SCREEN } from "./shared/system";
+import { USAGE_SCREEN } from "./shared/usage";
 
 /**
  * A screen, the sidebar footer item whose rows open it and show the feature's status, and an

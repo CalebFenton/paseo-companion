@@ -1,13 +1,13 @@
 import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import type { FunctionComponent } from "react";
 import { Text, View } from "react-native";
-import { type AccountView, type Chip, type Summary, UNREADABLE, type UsageView } from "../shared/usage";
+import { type AccountView, type Chip, fullestWeeklyOf, type Summary, UNREADABLE, USAGE_SCREEN, type UsageView } from "../shared/usage";
 import { AccountMark } from "./account-mark";
 import { brandOf } from "./brands";
 import { FooterRows, FooterText, type FooterRowSpec, FooterValues, FooterWarning, PeekButton } from "./footer";
 import { useLiveState } from "./live-store";
 import { styles, type Themed, TonedText } from "./ui";
-import { USAGE_SCREEN, UsagePopoverFrame } from "./usage";
+import { UsagePopoverFrame } from "./usage";
 import { useResetWording } from "./usage-card";
 import { nextStep, RowMeter, usedText } from "./usage-row";
 import type { UsageStore } from "./usage-store";
@@ -123,7 +123,7 @@ function usageFooterRows(item: PluginSidebarItemProps, snapshot: UsageView | nul
 function PeekLogin({ theme, account, name }: Themed & { account: AccountView; name: string }) {
   const s = styles(theme);
   const { now, when } = useResetWording();
-  const weekly = account.windows.find((window) => window.id === account.fullestWeekly);
+  const weekly = fullestWeeklyOf(account);
   const next = nextStep(account, weekly, when);
   return (
     <View

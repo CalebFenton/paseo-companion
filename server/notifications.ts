@@ -1,8 +1,8 @@
 import type { PluginNotifications, PluginNotificationSendInput } from "@getpaseo/plugin/server";
 import { countdown, percent } from "../shared/format";
-import type { PullRequestSectionId, PullRequestsView } from "../shared/pull-requests";
-import type { SystemAlert } from "../shared/system";
-import type { UsageView } from "../shared/usage";
+import { PULL_REQUESTS_SCREEN, type PullRequestSectionId, type PullRequestsView } from "../shared/pull-requests";
+import { SYSTEM_SCREEN, type SystemAlert } from "../shared/system";
+import { fullestWeeklyOf, USAGE_SCREEN, type UsageView } from "../shared/usage";
 
 export type NotificationCategory = "usage" | "pullRequests" | "system";
 
@@ -18,14 +18,14 @@ const PR_NOTIFY_TITLES: Partial<Record<PullRequestSectionId, string>> = {
 export function usageNotifications(view: UsageView, now: number): Map<string, PluginNotificationSendInput> {
   const alerts = new Map<string, PluginNotificationSendInput>();
   for (const account of view.accounts) {
-    const weekly = account.windows.find((window) => window.id === account.fullestWeekly);
+    const weekly = fullestWeeklyOf(account);
     if (account.accent && weekly?.resetsAt !== null && weekly?.resetsAt !== undefined) {
       const key = `usage:unused:${account.id}`;
       alerts.set(key, {
         key,
         title: `Use ${account.title} first`,
         body: `${percent(100 - weekly.usedPct)} resets unused in ${countdown(weekly.resetsAt - now, { largest: true })}.`,
-        open: { type: "screen", screenId: "usage" },
+        open: { type: "screen", screenId: USAGE_SCREEN },
       });
     }
     if (account.redeem) {
@@ -34,7 +34,7 @@ export function usageNotifications(view: UsageView, now: number): Map<string, Pl
         key,
         title: `Unlock ${account.title}`,
         body: `Weekly limit is full until ${countdown(account.redeem.backAt - now, { largest: true })}; a banked full reset can unlock it now.`,
-        open: { type: "screen", screenId: "usage" },
+        open: { type: "screen", screenId: USAGE_SCREEN },
       });
     }
     if (weekly?.outlook === "reached") {
@@ -46,7 +46,7 @@ export function usageNotifications(view: UsageView, now: number): Map<string, Pl
           weekly.resetsAt === null
             ? "Weekly quota is full."
             : `Weekly quota is full; resets in ${countdown(weekly.resetsAt - now, { largest: true })}.`,
-        open: { type: "screen", screenId: "usage" },
+        open: { type: "screen", screenId: USAGE_SCREEN },
       });
     }
   }
@@ -65,7 +65,7 @@ export function pullRequestNotifications(view: PullRequestsView): Map<string, Pl
         key,
         title,
         body: `${row.title} · ${row.subtitle}`,
-        open: row.workspaceId ? { type: "workspace", workspaceId: row.workspaceId } : { type: "screen", screenId: "pull-requests" },
+        open: row.workspaceId ? { type: "workspace", workspaceId: row.workspaceId } : { type: "screen", screenId: PULL_REQUESTS_SCREEN },
       });
     }
   }
@@ -81,7 +81,7 @@ export function systemNotifications(host: string, list: readonly SystemAlert[]):
       key,
       title: `${host}: ${alert.label}`,
       body: alert.detail,
-      open: { type: "screen", screenId: "system" },
+      open: { type: "screen", screenId: SYSTEM_SCREEN },
     });
   }
   return alerts;

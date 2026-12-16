@@ -5,7 +5,7 @@ import { balanceUnitSchema } from "../../shared/usage";
 import { lenientArray } from "../zod";
 import { type Account, planLabel } from "./accounts";
 import { PROVIDERS, providerName } from "./providers";
-import { balanceTone, SDK_TONE, usageTone } from "./tones";
+import { balanceTone, usageTone } from "./tones";
 
 // Paseo's answer is parsed leniently, as omp's is: one odd entry must not hide the rest.
 const toneSchema = z.enum(["default", "ok", "warning", "danger"]).optional().catch(undefined);
@@ -111,7 +111,7 @@ export function readPaseoAccounts(listed: unknown, now: number): Account[] {
             id,
             label,
             usedPct,
-            tone: usedPct === null ? (tone ? SDK_TONE[tone] : balanceTone(null, remaining)) : usageTone(usedPct),
+            tone: balanceTone(usedPct, remaining, tone),
             resetsAt: upcoming(resetsAt),
             unit,
             used,

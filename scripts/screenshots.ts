@@ -13,9 +13,9 @@ import { extname, join } from "node:path";
 import { chromium, type Locator, type Page, type WebSocketRoute } from "playwright-core";
 import { z } from "zod";
 import { PLUGIN_ID } from "../shared/plugin.ts";
-import { pullRequestsFeed, pullRequestsRpc } from "../shared/pull-requests.ts";
-import { systemFeed } from "../shared/system.ts";
-import { usageFeed, usageRpc } from "../shared/usage.ts";
+import { PULL_REQUESTS_SCREEN, pullRequestsFeed, pullRequestsRpc } from "../shared/pull-requests.ts";
+import { SYSTEM_SCREEN, systemFeed } from "../shared/system.ts";
+import { USAGE_SCREEN, usageFeed, usageRpc } from "../shared/usage.ts";
 import { installedCli } from "./daemon.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -188,8 +188,8 @@ async function box(locator: Locator) {
 /** The plugin's three footer rows only: Paseo's own row above them shows the machine's real accounts. */
 async function shootFooter(page: Page, file: string): Promise<void> {
   const sidebar = await box(page.getByTestId("sidebar-footer"));
-  const top = (await box(footerRows(page, "pull-requests").first())).y - 8;
-  const system = await box(footerRows(page, "system").last());
+  const top = (await box(footerRows(page, PULL_REQUESTS_SCREEN).first())).y - 8;
+  const system = await box(footerRows(page, SYSTEM_SCREEN).last());
   await page.screenshot({
     path: join(OUT, file),
     clip: { x: 0, y: top, width: sidebar.width, height: system.y + system.height + 8 - top },
@@ -222,7 +222,7 @@ async function shoot(now: number, views: Views, take: (page: Page) => Promise<vo
   try {
     const page = await context.newPage();
     await openPaseo(page, now, views);
-    await footerRows(page, "system").first().waitFor();
+    await footerRows(page, SYSTEM_SCREEN).first().waitFor();
     await take(page);
   } finally {
     await context.close();
@@ -240,8 +240,8 @@ try {
       .first()
       .waitFor();
     await shootFooter(page, "sidebar-alert.png");
-    await openScreen(page, "usage", fixtures.usage.accounts[0]?.label ?? "");
-    await shootScreen(page, "usage");
+    await openScreen(page, USAGE_SCREEN, fixtures.usage.accounts[0]?.label ?? "");
+    await shootScreen(page, USAGE_SCREEN);
   });
   // Nothing to act on: no quota about to reset unused, and no disk filling up.
   const calm = (chips: typeof fixtures.usage.sidebar.usage.chips) => chips.map((chip) => ({ ...chip, accent: false }));
@@ -266,14 +266,14 @@ try {
     await shootFooter(page, "sidebar-calm.png");
   });
   await shoot(fixtures.pullRequests.fetchedAt ?? 0, fixtures, async (page) => {
-    await openScreen(page, "pull-requests", fixtures.pullRequests.view?.sections[0]?.rows[0]?.title ?? "");
-    await shootScreen(page, "pull-requests");
+    await openScreen(page, PULL_REQUESTS_SCREEN, fixtures.pullRequests.view?.sections[0]?.rows[0]?.title ?? "");
+    await shootScreen(page, PULL_REQUESTS_SCREEN);
   });
   await shoot(recordedAt.parse(fixture("system.input.json")).now, fixtures, async (page) => {
-    await openScreen(page, "system", "CPU");
+    await openScreen(page, SYSTEM_SCREEN, "CPU");
     // The range the first recorded view covers, so the charts' labels match their bars.
     await page.getByText(systemRanges[0].range, { exact: true }).click();
-    await shootScreen(page, "system");
+    await shootScreen(page, SYSTEM_SCREEN);
   });
 } finally {
   await browser.close();

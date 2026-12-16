@@ -1,6 +1,8 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 
+export const PULL_REQUESTS_SCREEN = "pull-requests";
+
 /** A pull request by where it lives: what Check out sends, and what its workspace keeps. */
 export const pullRequestRefSchema = z.object({ owner: z.string().min(1), repo: z.string().min(1), number: z.number().int().positive() });
 export type PullRequestRef = z.infer<typeof pullRequestRefSchema>;

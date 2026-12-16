@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { joinParts, percent } from "../shared/format";
 import { worstTone } from "../shared/tone";
-import { type AccountView, limitText, type Summary, type WindowView, windowState } from "../shared/usage";
+import { type AccountView, fullestWeeklyOf, limitText, type Summary, type WindowView, windowState } from "../shared/usage";
 import { AccountMark } from "./account-mark";
 import { AccountCard, useResetWording, WindowMeter } from "./usage-card";
 import { emphasis, Meter, styles, type Themed, TonedText } from "./ui";
@@ -124,7 +124,7 @@ function RowState({
 export function AccountRow({ account, theme, compact }: Themed & { account: AccountView; compact: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const { now, when } = useResetWording();
-  const weekly = account.windows.find((window) => window.id === account.fullestWeekly);
+  const weekly = fullestWeeklyOf(account);
 
   // Under the bar: what the weekly limit does next, then whatever else stops the account.
   const next = nextStep(account, weekly, when);

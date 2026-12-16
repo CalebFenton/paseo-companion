@@ -2,12 +2,12 @@ import type { PaseoApi } from "@getpaseo/client";
 import { type AgentToolDefinition, defineAgentTool } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { countdown, joinParts } from "../../shared/format";
-import { type AccountView, limitText, type UsageView } from "../../shared/usage";
+import { type AccountView, fullestWeeklyOf, limitText, type UsageView } from "../../shared/usage";
 
 export const USAGE_TOOL_NAME = "account_usage";
 
 function formatAccountLine(account: AccountView, index: number, now: number): string {
-  const weekly = account.windows.find((window) => window.id === account.fullestWeekly);
+  const weekly = fullestWeeklyOf(account);
   const parts: (string | null)[] = [];
   if (account.problem !== null) parts.push(`problem: ${account.problem}`);
   if (account.accent) parts.push("USE FIRST");

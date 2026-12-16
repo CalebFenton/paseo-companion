@@ -1,7 +1,7 @@
 import { type Dirent, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { DAY_MS } from "../../shared/format";
+import { DAY_MS, epoch } from "../../shared/format";
 import { agentDbPath, type OmpLocation } from "./omp";
 
 interface ProviderSpend {
@@ -27,10 +27,6 @@ const sessionMessageSchema = z.object({
   }),
 });
 
-const apiKeyCheckSchema = z.object({
-  accountsWithoutUsage: z.array(z.object({ type: z.unknown().optional() }).catch({})),
-});
-
 export interface SpendEntry {
   at: number;
   provider: string;
@@ -54,8 +50,8 @@ export function parseSessionEntries(content: string): SpendEntry[] {
     }
     const row = sessionMessageSchema.safeParse(parsed);
     if (!row.success) continue;
-    const at = Date.parse(row.data.timestamp);
-    if (!Number.isFinite(at)) continue;
+    const at = epoch(row.data.timestamp);
+    if (at === null) continue;
     const costUsd = row.data.message.usage.cost?.total ?? 0;
     const tokens = row.data.message.usage.totalTokens ?? 0;
     if (costUsd <= 0 && tokens <= 0) continue;
@@ -141,10 +137,4 @@ export function readProfileSpend(profile: string, now: number, location: OmpLoca
     }
   }
   return spend;
-}
-
-/** Whether an `omp usage --json` output contains any API-key credentials without vendor reports. */
-export function hasApiKeyLogins(usage: unknown): boolean {
-  const parsed = apiKeyCheckSchema.safeParse(usage);
-  return parsed.success && parsed.data.accountsWithoutUsage.some((entry) => entry.type === "api_key");
 }

@@ -4,7 +4,8 @@ import type { UsageView, usageRpc } from "../../shared/usage";
 import { type CachedRead, createCachedRead } from "../cached-read";
 import { profileForProvider } from "./agents";
 import { agentDbPath, listProfiles, readPinnedIdentity, runOmpUsage } from "./omp";
-import { hasApiKeyLogins, readProfileSpend } from "./spend";
+import { hasApiKeyLogins } from "./omp-schema";
+import { readProfileSpend } from "./spend";
 import { buildUsageView } from "./view";
 
 const USAGE_MAX_AGE_MS = 120_000;

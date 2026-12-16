@@ -1,7 +1,8 @@
 import { useSettings } from "@getpaseo/plugin/client";
 import { Text, View } from "react-native";
 import { ago, clockTime, countdown, joinParts, MINUTE_MS, percent, plural } from "../shared/format";
-import { type AccountView, displaySettings, type ResetTimes, type WindowView } from "../shared/usage";
+import { displaySettings, type ResetTimes } from "../shared/settings";
+import type { AccountView, WindowView } from "../shared/usage";
 import { AccountMark } from "./account-mark";
 import { Meter, styles, type Themed, TonedText, useNow } from "./ui";
 

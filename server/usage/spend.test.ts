@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { DAY_MS, HOUR_MS } from "../../shared/format";
-import { hasApiKeyLogins, parseSessionEntries, readProfileSpend } from "./spend";
+import { hasApiKeyLogins } from "./omp-schema";
+import { parseSessionEntries, readProfileSpend } from "./spend";
 import { usageTone } from "./tones";
 
 let dir: string;
@@ -78,8 +79,12 @@ describe("session spend", () => {
   });
 
   it("detects api_key logins without throwing on arbitrary input", () => {
-    expect(hasApiKeyLogins({ accountsWithoutUsage: [{ provider: "anthropic", type: "api_key" }] })).toBe(true);
-    expect(hasApiKeyLogins({ accountsWithoutUsage: [{ provider: "anthropic", type: "oauth" }] })).toBe(false);
+    expect(
+      hasApiKeyLogins({ reports: [], accountsWithoutUsage: [{ provider: "anthropic", type: "api_key" }], disabledCredentials: [] }),
+    ).toBe(true);
+    expect(
+      hasApiKeyLogins({ reports: [], accountsWithoutUsage: [{ provider: "anthropic", type: "oauth" }], disabledCredentials: [] }),
+    ).toBe(false);
     expect(hasApiKeyLogins(null)).toBe(false);
   });
 });

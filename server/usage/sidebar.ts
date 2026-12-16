@@ -1,25 +1,29 @@
 import { countdown, joinParts, percent, usd } from "../../shared/format";
 import { TONE_RANK } from "../../shared/tone";
-import { type AccountView, type Chip, type SidebarView, type Summary, UNREADABLE, type UsageView } from "../../shared/usage";
+import {
+  type AccountView,
+  type Chip,
+  fullestWeeklyOf,
+  type SidebarView,
+  type Summary,
+  UNREADABLE,
+  type UsageView,
+} from "../../shared/usage";
 import { timedState } from "./weekly";
 
 function left(at: number, now: number): string {
   return countdown(at - now, { largest: true });
 }
 
-function weeklyOf(account: AccountView): AccountView["windows"][number] | undefined {
-  return account.windows.find((window) => window.id === account.fullestWeekly);
-}
-
 /** Reached its weekly limit, or stopped now by another, or unread: no room to move a session to. */
 function isFull(account: AccountView): boolean {
-  return account.problem !== null || weeklyOf(account)?.outlook === "reached" || account.windows.some((window) => window.stopsNow);
+  return account.problem !== null || fullestWeeklyOf(account)?.outlook === "reached" || account.windows.some((window) => window.stopsNow);
 }
 
 /** The chip's state and the sentence a screen reader says for it. */
 function chipWords(account: AccountView, now: number): { text: string; said: string } {
   if (account.problem !== null) return { text: "no data", said: "no usage data" };
-  const weekly = weeklyOf(account);
+  const weekly = fullestWeeklyOf(account);
   if (weekly) {
     const text = timedState(weekly, now);
     const used = `${percent(weekly.usedPct)} of the week used`;
@@ -59,7 +63,7 @@ function byRoomLeft(a: AccountView, b: AccountView): number {
 function allFull(accounts: readonly AccountView[], now: number): Summary | null {
   if (!accounts.every((account) => isFull(account))) return null;
   const backs = accounts.flatMap((account) => {
-    const resetsAt = weeklyOf(account)?.resetsAt ?? null;
+    const resetsAt = fullestWeeklyOf(account)?.resetsAt ?? null;
     return resetsAt === null ? [] : [resetsAt];
   });
   const back = backs.length > 0 ? ` · back ${left(Math.min(...backs), now)}` : "";
@@ -74,7 +78,7 @@ function named(account: AccountView, text: string): string {
 /** The phone's one statement: see `sidebarSchema.compact`. */
 function compactLine(accounts: readonly AccountView[], byVendor: ReadonlyMap<string, AccountView[]>, now: number): SidebarView["compact"] {
   const alarm = accounts.find((account) => account.accent);
-  const weekly = alarm && weeklyOf(alarm);
+  const weekly = alarm && fullestWeeklyOf(alarm);
   if (alarm && weekly && weekly.resetsAt !== null) {
     const text = named(alarm, `${percent(100 - weekly.usedPct)} unused · ${left(weekly.resetsAt, now)}`);
     return { prefix: null, vendor: alarm.vendor, text, tone: "ok", accent: true, detail: chip(alarm, now).detail };

@@ -8,8 +8,6 @@ import { RangePicker, SystemSections } from "./system-sections";
 import { sampleGap, type SystemStore } from "./system-store";
 import { Page, styles, useNow } from "./ui";
 
-export const SYSTEM_SCREEN = "system";
-
 /** This host's charts over the picked range; Paseo's host picker in the screen header switches hosts. */
 export function createSystemPage(store: SystemStore) {
   return function SystemPage({ theme, layout }: PluginSurfaceProps) {

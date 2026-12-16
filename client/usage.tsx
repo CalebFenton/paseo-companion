@@ -6,8 +6,6 @@ import { Page, PopoverFrame, type PopoverLink, ReadStatus, styles, type Themed }
 import { AccountRow } from "./usage-row";
 import { listProblems, type UsageStore } from "./usage-store";
 
-export const USAGE_SCREEN = "usage";
-
 /** `children` beside one refresh for everything, then read failures. */
 function UsageStatus({ store, theme, children }: Themed & { store: UsageStore; children: ReactNode }) {
   const state = useLiveState(store);

@@ -3,11 +3,16 @@ import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugi
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { FunctionComponent } from "react";
 import { Text, View } from "react-native";
-import type { PullRequestGroup, PullRequestGroupId, PullRequestTone, PullRequestsView } from "../shared/pull-requests";
+import {
+  PULL_REQUESTS_SCREEN,
+  type PullRequestGroup,
+  type PullRequestGroupId,
+  type PullRequestTone,
+  type PullRequestsView,
+} from "../shared/pull-requests";
 import type { Tone } from "../shared/tone";
 import { type FooterRowSpec, FooterRows, FooterText, FooterValues, PeekButton } from "./footer";
 import { readFailure, useLiveState } from "./live-store";
-import { PULL_REQUESTS_SCREEN } from "./pull-requests";
 import { pullRequestToneColor, RowCard, SECTION_ICONS, useProjectsById } from "./pull-requests-row";
 import type { PullRequestsStore } from "./pull-requests-store";
 import { PopoverFrame, SectionHeading, styles } from "./ui";

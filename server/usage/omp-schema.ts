@@ -70,3 +70,9 @@ export const ompOutputSchema = z.object({
   disabledCredentials: lenientArray(loginSchema),
 });
 export type OmpOutput = z.output<typeof ompOutputSchema>;
+
+/** Whether an `omp usage --json` output contains any API-key credentials without vendor reports. */
+export function hasApiKeyLogins(usage: unknown): boolean {
+  const parsed = ompOutputSchema.safeParse(usage);
+  return parsed.success && parsed.data.accountsWithoutUsage.some((entry) => entry.type === "api_key");
+}

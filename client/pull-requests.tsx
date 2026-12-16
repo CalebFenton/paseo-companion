@@ -14,8 +14,6 @@ import { Fold, RowCard, type RowProps, SECTION_ICONS, useProjectsById } from "./
 import type { PullRequestsStore } from "./pull-requests-store";
 import { Page, pagePadding, ReadStatus, SectionHeading, styles, type Themed } from "./ui";
 
-export const PULL_REQUESTS_SCREEN = "pull-requests";
-
 /** Narrows the page to rows whose title, subtitle, or repository holds every word typed. */
 function FilterBar({ theme, value, onChange }: Pick<PluginSurfaceProps, "theme"> & { value: string; onChange: (value: string) => void }) {
   const [focused, setFocused] = useState(false);

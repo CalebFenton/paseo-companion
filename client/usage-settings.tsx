@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { ZodType } from "zod";
 import { clockTime, countdown, DAY_MS, HOUR_MS, MINUTE_MS } from "../shared/format";
-import { companionSettings } from "../shared/settings";
-import { displaySettings } from "../shared/usage";
+import { companionSettings, displaySettings } from "../shared/settings";
 import { styles, useNow } from "./ui";
 
 /** Shown in a setting's choices, so local time appears in this device's own format. */
