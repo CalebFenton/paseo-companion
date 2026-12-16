@@ -29,6 +29,8 @@ const rowSchema = z.object({
   approval: z.enum(["approved", "ready"]).nullable(),
   /** The Paseo workspace holding it, which a press opens; null opens `url`. */
   workspaceId: z.string().nullable(),
+  /** The Paseo project cloning this repository, for rendering its project icon; null when none. */
+  projectId: z.string().nullable(),
   /** Offered when no workspace holds it and a Paseo project clones its repository. */
   checkOut: checkOutSchema.nullable(),
   /** "owner/name". */

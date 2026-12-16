@@ -449,7 +449,7 @@
             "label": "Weekly",
             "shortLabel": "wk",
             "usedPct": 52,
-            "tone": "ok",
+            "tone": "warning",
             "resetsAt": 1791590460000,
             "durationMs": 604800000,
             "runsOutAt": 1791317967692,

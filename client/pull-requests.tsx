@@ -3,6 +3,7 @@ import {
   type PluginSidebarViewProps,
   type PluginSurfaceProps,
   type PluginWorkspaceRowBadgeItemProps,
+  useProjects,
   useWorkspaces,
 } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, WorkspaceRowBadge } from "@getpaseo/plugin/client/ui";
@@ -120,11 +121,13 @@ interface ListProps extends Pick<PluginSurfaceProps, "theme"> {
 /** The daemon's pull request view: the read's age and problems, then its sections, filtered as typed. */
 function PullRequestsList({ store, theme, openWorkspace, compact, onSectionLayout }: ListProps) {
   const state = useLiveState(store);
+  const projectList = useProjects();
   const [filter, setFilter] = useState("");
   const view = state.snapshot?.view ?? null;
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
   const sections = matchingSections(view?.sections ?? [], words);
-  const rowProps = { theme, openWorkspace, checkOut: store.checkOut, compact };
+  const projects = new Map(projectList.map((project) => [project.id, project]));
+  const rowProps = { theme, projects, openWorkspace, checkOut: store.checkOut, compact };
   return (
     <>
       <ListStatus theme={theme} state={state} onRefresh={() => store.refresh()} />

@@ -39,9 +39,10 @@ function amount(value: number, unit: Balance["unit"]): string {
   return unit === "usd" ? usd(value) : `${Math.round(value).toLocaleString("en-US")} ${unit}`;
 }
 
-function balanceText({ used, limit, remaining, unit }: Pick<Balance, "used" | "limit" | "remaining" | "unit">): string {
+function balanceText({ used, limit, remaining, unit, period }: Pick<Balance, "used" | "limit" | "remaining" | "unit" | "period">): string {
   if (used !== null && limit !== null) return `${amount(used, unit)} of ${amount(limit, unit)}`;
   if (remaining !== null) return `${amount(remaining, unit)} left`;
+  if (used !== null) return `${amount(used, unit)} spent${period ? ` (${period})` : ""}`;
   return "–";
 }
 
@@ -178,7 +179,10 @@ function accountView(account: Account, short: string | null, now: number): Accou
       weekly: weekly.includes(window),
       stopsNow: stopping.includes(window),
     })),
-    balances: account.balances.map((balance) => ({ ...balance, text: balanceText(balance) })),
+    balances: account.balances.map(({ period: _period, ...balance }) => ({
+      ...balance,
+      text: balanceText({ ...balance, period: _period }),
+    })),
     resets: resetGroups(account, now),
     redeem: redeemable(account, now),
     tone,
@@ -191,7 +195,7 @@ function accountView(account: Account, short: string | null, now: number): Accou
 /** The usage view from raw reads: omp outputs per profile, Paseo's own sources, Paseo config, agents, and omp's session pins. */
 export function buildUsageView(input: UsageInput): UsageView {
   const { now } = input;
-  const read = readAccounts(input.profiles);
+  const read = readAccounts(input.profiles, now);
   // An account its source reports no limits for has nothing to show. Pace counts from the reading, not from now.
   const accounts = mergeAccounts(read.accounts, readPaseoAccounts(input.paseoUsage, now))
     .filter((account) => account.problem !== null || account.windows.length + account.balances.length > 0)

@@ -63,7 +63,7 @@ function ChartCard({ chart, range, theme, compact }: { chart: Chart; range: Rang
       <View style={s.label}>
         <Icon name={CHART_ICONS[chart.id]} size={14} color={theme.colors.foregroundMuted} />
         <Text style={{ ...s.strong, flex: 1 }}>{chart.title}</Text>
-        <Text style={{ color: toneColor(theme, chart.tone, theme.colors.foreground), fontSize: 15, fontWeight: "600" }}>{chart.value}</Text>
+        <Text style={{ ...s.value, color: toneColor(theme, chart.tone, theme.colors.foreground) }}>{chart.value}</Text>
       </View>
       <Text style={s.muted} numberOfLines={1}>
         {chart.detail}

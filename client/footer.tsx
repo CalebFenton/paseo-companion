@@ -4,9 +4,9 @@ import { type SidebarIcon, SidebarRow, SidebarSeparator } from "@getpaseo/plugin
 import { type ReactNode, useState } from "react";
 import { type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import type { Tone } from "../shared/tone";
-import { USE_FIRST_COLOR } from "./ui";
+import { toneColor, USE_FIRST_COLOR } from "./ui";
 
-/** Paseo's sidebar label size (`theme.fontSize.base`), which the plugin theme does not carry. */
+/** Fallback sidebar label size when a host omits `theme.fontSize`. */
 const LABEL_FONT_SIZE = 14;
 
 /**
@@ -75,7 +75,7 @@ function BoundedRow(props: RowProps) {
         aria-hidden
         numberOfLines={1}
         onLayout={(event: LayoutChangeEvent) => setLabelWidth(event.nativeEvent.layout.width)}
-        style={{ position: "absolute", opacity: 0, fontSize: LABEL_FONT_SIZE }}
+        style={{ position: "absolute", opacity: 0, pointerEvents: "none", fontSize: props.item.theme.fontSize?.base ?? LABEL_FONT_SIZE }}
       >
         {row.label}
       </Text>
@@ -162,8 +162,8 @@ export function FooterValues({
  */
 function footerEmphasis(theme: PluginTheme, tone: Tone, accent = false) {
   if (accent) return { color: USE_FIRST_COLOR, fontWeight: "600" as const };
-  if (tone === "danger") return { color: theme.colors.statusDanger, fontWeight: "600" as const };
-  return { color: tone === "warning" ? theme.colors.statusWarning : theme.colors.foregroundMuted, fontWeight: "400" as const };
+  const color = toneColor(theme, tone, theme.colors.foregroundMuted);
+  return { color, fontWeight: tone === "danger" || tone === "high" ? ("600" as const) : ("400" as const) };
 }
 
 /** One line of footer text with digits of one width, so a number that changes does not shift its neighbors. */
@@ -182,8 +182,9 @@ export function FooterText({
   children: ReactNode;
 }) {
   const emphasis = footerEmphasis(theme, tone, accent);
+  const fontSize = theme.fontSize?.sm ?? 12;
   return (
-    <Text numberOfLines={1} style={{ fontSize: 12, fontVariant: ["tabular-nums"], ...emphasis, ...(color ? { color } : {}) }}>
+    <Text numberOfLines={1} style={{ fontSize, fontVariant: ["tabular-nums"], ...emphasis, ...(color ? { color } : {}) }}>
       {children}
     </Text>
   );

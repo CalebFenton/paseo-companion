@@ -85,7 +85,7 @@ describe("buildPullRequestsView", () => {
 describe("attention", () => {
   const now = Date.parse("2026-11-20T12:00:00Z");
   const viewer = { login: "me" };
-  const noPlan: WorkspacePlan = { workspaces: [], refs: [], unmatched: [], projects: new Map(), directories: [] };
+  const noPlan: WorkspacePlan = { workspaces: [], refs: [], unmatched: [], projects: new Map(), projectIds: new Map(), directories: [] };
 
   /** The view for `answers` to the searches, which found nothing unless they say otherwise. */
   const viewOf = (asked: Pick<PullRequestsInput, "plan" | "answers">) => {

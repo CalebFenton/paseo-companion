@@ -54,7 +54,7 @@ async function readGitHub(directories: readonly string[], refs: readonly PullReq
  * pull request out makes the next read fresh. `changed` runs after each read and each checkout, so
  * subscribers may see something new.
  */
-export function createPullRequestsHandler(changed: () => void) {
+export function createPullRequestsHandler(changed: () => void, onView?: (view: PullRequestsView) => void) {
   const reads = createCachedRead<{ view: PullRequestsView; fetchedAt: number }>({ settled: changed });
   let readSoon = false;
 
@@ -66,6 +66,7 @@ export function createPullRequestsHandler(changed: () => void) {
     const read = buildPullRequestsView({ plan, checkouts, answers, now: Date.now() });
     if ("failure" in read) throw new Error(read.failure);
     readSoon = read.readSoon;
+    onView?.(read.view);
     return { view: read.view, fetchedAt: Date.now() };
   };
 

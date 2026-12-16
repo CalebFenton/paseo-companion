@@ -28,8 +28,8 @@
     "screenshots": "node scripts/screenshots.ts"
   },
   "devDependencies": {
-    "@getpaseo/client": "0.20.3",
-    "@getpaseo/plugin": "0.20.3",
+    "@getpaseo/client": "0.21.5",
+    "@getpaseo/plugin": "0.21.5",
     "@j178/prek": "0.5.11",
     "@resvg/resvg-js": "^2.6.2",
     "@types/fontkit": "2.0.9",
@@ -49,7 +49,7 @@
     "simple-icons": "16.38.1",
     "typescript": "7.0.2",
     "vitest": "^4.1.6",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=22.18"

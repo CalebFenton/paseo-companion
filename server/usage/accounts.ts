@@ -1,77 +1,14 @@
-import { balanceToneFromRemaining, hashAccountKey, toneFromUsedPct, type UsageWindow, usedPctOf } from "@getpaseo/plugin/server/usage";
-import { z } from "zod";
-import { DAY_MS, epoch, HOUR_MS } from "../../shared/format";
-import { type Tone, worstTone } from "../../shared/tone";
+import { hashAccountKey, usedPctOf } from "@getpaseo/plugin/server/usage";
+import { DAY_MS, epoch, HOUR_MS, plural } from "../../shared/format";
+import type { Tone } from "../../shared/tone";
 import { type BalanceUnit, balanceUnitSchema } from "../../shared/usage";
-import { lenientArray } from "../zod";
+import { type OmpIdentity, type OmpLimit, type OmpLogin, type OmpOutput, ompOutputSchema, type OmpReport } from "./omp-schema";
 import { PROVIDERS, providerName } from "./providers";
-
-// omp's JSON is parsed leniently: one odd field or entry must not hide a whole profile.
-const optionalText = z.string().min(1).optional().catch(undefined);
-const optionalNumber = z.number().optional().catch(undefined);
-
-const identityShape = {
-  email: optionalText,
-  accountId: optionalText,
-  projectId: optionalText,
-  orgId: optionalText,
-  orgName: optionalText,
-};
-
-const limitSchema = z.object({
-  id: z.string(),
-  label: z.string(),
-  scope: z.object({ accountId: optionalText, projectId: optionalText, orgId: optionalText, tier: optionalText }).catch({}),
-  window: z.object({ id: z.string(), durationMs: optionalNumber, resetsAt: optionalNumber }).optional().catch(undefined),
-  amount: z.object({
-    used: optionalNumber,
-    limit: optionalNumber,
-    remaining: optionalNumber,
-    usedFraction: optionalNumber,
-    remainingFraction: optionalNumber,
-    unit: z.string(),
-  }),
-  status: optionalText,
-});
-type Limit = z.infer<typeof limitSchema>;
-
-const reportSchema = z.object({
-  provider: z.string(),
-  fetchedAt: z.number(),
-  limits: lenientArray(limitSchema),
-  metadata: z.object({ ...identityShape, planType: optionalText }).catch({}),
-  resetCredits: z
-    .object({
-      credits: lenientArray(
-        z.object({
-          usable: z.boolean().optional().catch(undefined),
-          expiresAt: optionalText,
-          /** Window ids redeeming it clears: "anthropic:7d", "anthropic:7d:fable". Absent from Codex's. */
-          clears: z.array(z.string()).optional().catch(undefined),
-          remainingCount: optionalNumber,
-          /** "available", "unavailable" (not its turn yet), "redeemed", "expired". */
-          status: optionalText,
-        }),
-      ),
-    })
-    .optional()
-    .catch(undefined),
-});
-type Report = z.infer<typeof reportSchema>;
-
-const identitySchema = z.object({ provider: z.string(), ...identityShape });
-type Identity = z.infer<typeof identitySchema>;
-
-const loginSchema = identitySchema.extend({ cause: optionalText });
-
-const outputSchema = z.object({
-  reports: lenientArray(reportSchema),
-  accountsWithoutUsage: lenientArray(loginSchema),
-  disabledCredentials: lenientArray(loginSchema),
-});
+import type { ProfileSpend } from "./spend";
+import { balanceTone, toneOf, usageTone } from "./tones";
 
 /** A login stored in one profile that omp can draw quota from. */
-export interface ProfileLogin extends Identity {
+export interface ProfileLogin extends OmpIdentity {
   /** Id of the merged account. */
   account: string;
 }
@@ -93,6 +30,8 @@ export interface Window {
 export interface Balance {
   id: string;
   label: string;
+  /** Optional rolling window wording appended to spend-only balances: "7d". */
+  period?: string | undefined;
   usedPct: number | null;
   tone: Tone;
   resetsAt: number | null;
@@ -132,6 +71,8 @@ export interface ProfileUsage {
   profile: string;
   /** Last successful `omp usage --json` output; absent until omp has answered once. */
   usage?: unknown;
+  /** Rolling 7-day spend from local session transcripts, for profiles holding API keys. */
+  spend?: ProfileSpend | undefined;
   /** Why the latest omp run failed; null when it succeeded. */
   error: string | null;
 }
@@ -148,13 +89,13 @@ export interface Accounts {
  * across token rotation. Logins without any identity stay unique to their profile, numbered
  * among themselves so adding another login does not renumber them.
  */
-function accountKey(identity: Identity, anonymous: () => string): string {
+function accountKey(identity: OmpIdentity, anonymous: () => string): string {
   const who = identity.email?.toLowerCase() ?? identity.accountId ?? identity.projectId ?? anonymous();
   return hashAccountKey([identity.provider, who, identity.orgId ?? ""].join("|"));
 }
 
 /** omp's own order: report metadata, then the first limit scope that names the account. */
-function reportIdentity({ provider, metadata, limits }: Report): Identity {
+function reportIdentity({ provider, metadata, limits }: OmpReport): OmpIdentity {
   const scoped = (key: "accountId" | "projectId" | "orgId") => limits.find((limit) => limit.scope[key])?.scope[key];
   return {
     provider,
@@ -166,33 +107,19 @@ function reportIdentity({ provider, metadata, limits }: Report): Identity {
   };
 }
 
-function organizationOf({ provider, email, orgName }: Identity): string | null {
+function organizationOf({ provider, email, orgName }: OmpIdentity): string | null {
   // Anthropic names every personal organization "<email>'s Organization".
   if (!orgName || orgName === `${email}'s Organization` || PROVIDERS[provider]?.orgNameIsPlan) return null;
   return orgName;
 }
 
 /** omp's precedence for the used fraction of a limit. */
-function resolveUsedFraction({ used, limit, unit, usedFraction, remainingFraction }: Limit["amount"]): number | null {
+function resolveUsedFraction({ used, limit, unit, usedFraction, remainingFraction }: OmpLimit["amount"]): number | null {
   if (usedFraction !== undefined) return usedFraction;
   if (used !== undefined && limit !== undefined && limit > 0) return used / limit;
   if (unit === "percent" && used !== undefined) return used / 100;
   if (remainingFraction !== undefined) return Math.max(0, 1 - remainingFraction);
   return null;
-}
-
-export const SDK_TONE: Record<NonNullable<UsageWindow["tone"]>, Tone> = { default: "ok", ok: "ok", warning: "warning", danger: "danger" };
-
-/** Paseo's usage thresholds, or omp's own verdict when that is worse. */
-function toneOf(paseo: UsageWindow["tone"], status: string | undefined): Tone {
-  const tone = SDK_TONE[paseo ?? "default"];
-  if (status === "exhausted") return "danger";
-  return status === "warning" ? worstTone([tone, "warning"]) : tone;
-}
-
-/** Paseo's tone for a balance: by its share used, or, without a limit, only by whether it ran out. */
-export function balanceTone(usedPct: number | null, remaining: number | null | undefined): UsageWindow["tone"] {
-  return usedPct === null ? balanceToneFromRemaining(remaining) : toneFromUsedPct(usedPct);
 }
 
 /** A plan as its source names it, spaced: "max 20x" for "max_20x". */
@@ -207,7 +134,7 @@ function windowLabel(id: string, durationMs: number | undefined): string {
   return durationMs % HOUR_MS === 0 ? `${durationMs / HOUR_MS}h` : id;
 }
 
-function readBalance({ id, label, window, amount, status }: Limit, unit: BalanceUnit): Balance {
+function readBalance({ id, label, window, amount, status }: OmpLimit, unit: BalanceUnit): Balance {
   const { used, limit, remaining } = amount;
   const usedPct = usedPctOf(used, limit);
   return {
@@ -223,7 +150,7 @@ function readBalance({ id, label, window, amount, status }: Limit, unit: Balance
   };
 }
 
-function readWindow({ id, label, scope, window, status }: Limit, fraction: number, modelPools: boolean): Window {
+function readWindow({ id, label, scope, window, status }: OmpLimit, fraction: number, modelPools: boolean): Window {
   const usedPct = fraction * 100;
   const modelFamily = modelPools ? (scope.tier ?? null) : null;
   return {
@@ -231,7 +158,7 @@ function readWindow({ id, label, scope, window, status }: Limit, fraction: numbe
     label,
     shortLabel: modelFamily ?? (window ? windowLabel(window.id, window.durationMs) : id.slice(id.indexOf(":") + 1)),
     usedPct,
-    tone: toneOf(toneFromUsedPct(usedPct), status),
+    tone: toneOf(usageTone(usedPct), status),
     resetsAt: window?.resetsAt ?? null,
     durationMs: window?.durationMs ?? null,
     runsOutAt: null,
@@ -239,7 +166,7 @@ function readWindow({ id, label, scope, window, status }: Limit, fraction: numbe
   };
 }
 
-function readLimits(limits: readonly Limit[], modelPools: boolean): Pick<Account, "windows" | "balances"> {
+function readLimits(limits: readonly OmpLimit[], modelPools: boolean): Pick<Account, "windows" | "balances"> {
   const windows: Window[] = [];
   const balances: Balance[] = [];
   for (const limit of limits) {
@@ -258,7 +185,7 @@ function readLimits(limits: readonly Limit[], modelPools: boolean): Pick<Account
 const SPENT_CREDITS: Record<string, true> = { redeemed: true, expired: true };
 
 /** One entry per reset still banked: a credit can hold several. */
-function readResets(credits: Report["resetCredits"]): BankedReset[] {
+function readResets(credits: OmpReport["resetCredits"]): BankedReset[] {
   return (credits?.credits ?? []).flatMap((credit) => {
     if (SPENT_CREDITS[credit.status ?? ""]) return [];
     const reset: BankedReset = {
@@ -270,73 +197,134 @@ function readResets(credits: Report["resetCredits"]): BankedReset[] {
   });
 }
 
+/** Rolling 7-day spend balance for an API-key pool with no vendor quota API. */
+function apiKeyBalance(provider: string, spend: ProfileSpend | undefined): Balance {
+  const entry = spend?.[provider];
+  const tokensOnly = entry?.costUsd === 0 && entry.tokens > 0;
+  return {
+    id: `${provider}:spend:7d`,
+    label: "Spend (7d)",
+    period: "7d",
+    usedPct: null,
+    tone: "ok",
+    resetsAt: null,
+    unit: tokensOnly ? "tokens" : "usd",
+    used: tokensOnly ? entry.tokens : (entry?.costUsd ?? 0),
+    limit: null,
+    remaining: null,
+  };
+}
+
+function getOrCreateAccount(accounts: Map<string, Account>, profile: string, identity: OmpIdentity, id: string): Account {
+  const account: Account = accounts.get(id) ?? {
+    id,
+    provider: identity.provider,
+    vendor: providerName(identity.provider),
+    label: identity.email ?? identity.accountId ?? identity.projectId ?? profile,
+    organization: null,
+    plan: null,
+    profiles: [],
+    fetchedAt: null,
+    problem: null,
+    windows: [],
+    balances: [],
+    resets: [],
+  };
+  accounts.set(id, account);
+  account.organization ??= organizationOf(identity);
+  if (!account.profiles.includes(profile)) account.profiles.push(profile);
+  return account;
+}
+
+function applyReports(
+  reports: readonly OmpReport[],
+  accountFor: (identity: OmpIdentity, forcedId?: string) => Account,
+  usable: ProfileLogin[],
+): Set<string> {
+  const reported = new Set<string>();
+  for (const report of reports) {
+    reported.add(report.provider);
+    const identity = reportIdentity(report);
+    const account = accountFor(identity);
+    usable.push({ ...identity, account: account.id });
+    if (account.fetchedAt !== null && account.fetchedAt >= report.fetchedAt) continue;
+    Object.assign(account, {
+      ...readLimits(report.limits, PROVIDERS[report.provider]?.modelPools === true),
+      plan: planLabel(report.metadata.planType),
+      resets: readResets(report.resetCredits),
+      fetchedAt: report.fetchedAt,
+      problem: null,
+    } satisfies Partial<Account>);
+  }
+  return reported;
+}
+
+function applyUnreported(
+  unreported: readonly OmpLogin[],
+  accountFor: (identity: OmpIdentity, forcedId?: string) => Account,
+  usable: ProfileLogin[],
+): Map<string, number> {
+  const apiKeyCounts = new Map<string, number>();
+  for (const login of unreported) {
+    if (login.type === "api_key") {
+      apiKeyCounts.set(login.provider, (apiKeyCounts.get(login.provider) ?? 0) + 1);
+      continue;
+    }
+    const account = accountFor(login);
+    usable.push({ ...login, account: account.id });
+    if (account.fetchedAt === null) account.problem ??= "omp has no usage report for this login.";
+  }
+  return apiKeyCounts;
+}
+
+function readProfileOutput(
+  accounts: Map<string, Account>,
+  { profile, spend }: Pick<ProfileUsage, "profile" | "spend">,
+  output: OmpOutput,
+  now?: number,
+): ProfileLogin[] {
+  let anonymous = 0;
+  const accountFor = (identity: OmpIdentity, forcedId?: string) =>
+    getOrCreateAccount(accounts, profile, identity, forcedId ?? accountKey(identity, () => `${profile}#${anonymous++}`));
+  const usable: ProfileLogin[] = [];
+  const reported = applyReports(output.reports, accountFor, usable);
+  const apiKeyCounts = applyUnreported(output.accountsWithoutUsage, accountFor, usable);
+
+  for (const [provider, count] of apiKeyCounts) {
+    if (reported.has(provider)) continue;
+    const account = accountFor({ provider }, hashAccountKey([provider, "api_key", profile].join("|")));
+    usable.push({ provider, account: account.id });
+    Object.assign(account, {
+      plan: plural(count, "API key"),
+      balances: [apiKeyBalance(provider, spend)],
+      fetchedAt: output.generatedAt ?? now ?? null,
+      problem: null,
+    } satisfies Partial<Account>);
+  }
+  for (const login of output.disabledCredentials) {
+    const account = accountFor(login);
+    if (account.fetchedAt !== null) continue;
+    account.problem = `omp disabled this login${login.cause ? ` (${login.cause})` : ""}. Sign in again with \`omp --profile ${profile}\`.`;
+  }
+  return usable;
+}
+
 /** Turns per-profile `omp usage --json` outputs into one list of accounts. */
-export function readAccounts(profiles: readonly ProfileUsage[]): Accounts {
+export function readAccounts(profiles: readonly ProfileUsage[], now?: number): Accounts {
   const accounts = new Map<string, Account>();
   const logins: Accounts["logins"] = {};
   const errors: Accounts["errors"] = [];
 
-  for (const { profile, usage, error } of profiles) {
+  for (const entry of profiles) {
+    const { profile, usage, error } = entry;
     if (error) errors.push({ profile, message: error });
     if (usage === undefined) continue;
-    const output = outputSchema.safeParse(usage);
+    const output = ompOutputSchema.safeParse(usage);
     if (!output.success) {
       errors.push({ profile, message: "omp usage output was not recognized" });
       continue;
     }
-    let anonymous = 0;
-    const accountFor = (identity: Identity) => {
-      const id = accountKey(identity, () => `${profile}#${anonymous++}`);
-      const account: Account = accounts.get(id) ?? {
-        id,
-        provider: identity.provider,
-        vendor: providerName(identity.provider),
-        label: identity.email ?? identity.accountId ?? identity.projectId ?? profile,
-        organization: null,
-        plan: null,
-        profiles: [],
-        fetchedAt: null,
-        problem: null,
-        windows: [],
-        balances: [],
-        resets: [],
-      };
-      accounts.set(id, account);
-      account.organization ??= organizationOf(identity);
-      if (!account.profiles.includes(profile)) account.profiles.push(profile);
-      return account;
-    };
-    const usable: ProfileLogin[] = [];
-
-    for (const report of output.data.reports) {
-      const identity = reportIdentity(report);
-      const account = accountFor(identity);
-      usable.push({ ...identity, account: account.id });
-      // The same login in several profiles: show the freshest report.
-      if (account.fetchedAt !== null && account.fetchedAt >= report.fetchedAt) continue;
-      Object.assign(account, {
-        ...readLimits(report.limits, PROVIDERS[report.provider]?.modelPools === true),
-        plan: planLabel(report.metadata.planType),
-        resets: readResets(report.resetCredits),
-        fetchedAt: report.fetchedAt,
-        problem: null,
-      } satisfies Partial<Account>);
-    }
-
-    for (const login of output.data.accountsWithoutUsage) {
-      const account = accountFor(login);
-      usable.push({ ...login, account: account.id });
-      if (account.fetchedAt === null) account.problem ??= "omp has no usage report for this login.";
-    }
-
-    for (const login of output.data.disabledCredentials) {
-      const account = accountFor(login);
-      if (account.fetchedAt !== null) continue;
-      const cause = login.cause ? ` (${login.cause})` : "";
-      account.problem = `omp disabled this login${cause}. Sign in again with \`omp --profile ${profile}\`.`;
-    }
-
-    logins[profile] = usable;
+    logins[profile] = readProfileOutput(accounts, entry, output.data, now);
   }
 
   return { accounts: [...accounts.values()], logins, errors };

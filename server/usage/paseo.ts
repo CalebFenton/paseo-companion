@@ -1,10 +1,11 @@
-import { hashAccountKey, toneFromUsedPct, usedPctOf } from "@getpaseo/plugin/server/usage";
+import { hashAccountKey, usedPctOf } from "@getpaseo/plugin/server/usage";
 import { z } from "zod";
 import { epoch } from "../../shared/format";
 import { balanceUnitSchema } from "../../shared/usage";
 import { lenientArray } from "../zod";
-import { type Account, balanceTone, planLabel, SDK_TONE } from "./accounts";
+import { type Account, planLabel } from "./accounts";
 import { PROVIDERS, providerName } from "./providers";
+import { balanceTone, SDK_TONE, usageTone } from "./tones";
 
 // Paseo's answer is parsed leniently, as omp's is: one odd entry must not hide the rest.
 const toneSchema = z.enum(["default", "ok", "warning", "danger"]).optional().catch(undefined);
@@ -87,7 +88,7 @@ export function readPaseoAccounts(listed: unknown, now: number): Account[] {
         profiles: [],
         fetchedAt: available ? readAt : null,
         problem: available ? null : (entry.error ?? "Paseo has no usage report for this login."),
-        windows: entry.windows.flatMap(({ id, label, shortLabel, summary, usedPct, resetsAt, durationSeconds, runsOutAt, tone }) =>
+        windows: entry.windows.flatMap(({ id, label, shortLabel, summary, usedPct, resetsAt, durationSeconds, runsOutAt }) =>
           usedPct === null
             ? []
             : [
@@ -96,7 +97,7 @@ export function readPaseoAccounts(listed: unknown, now: number): Account[] {
                   label,
                   shortLabel: shortLabel ?? label,
                   usedPct,
-                  tone: SDK_TONE[tone ?? toneFromUsedPct(usedPct) ?? "default"],
+                  tone: usageTone(usedPct),
                   resetsAt: upcoming(resetsAt),
                   durationMs: durationSeconds === null || durationSeconds === 0 ? null : durationSeconds * 1_000,
                   runsOutAt: epoch(runsOutAt),
@@ -110,7 +111,7 @@ export function readPaseoAccounts(listed: unknown, now: number): Account[] {
             id,
             label,
             usedPct,
-            tone: SDK_TONE[tone ?? balanceTone(usedPct, remaining) ?? "default"],
+            tone: usedPct === null ? (tone ? SDK_TONE[tone] : balanceTone(null, remaining)) : usageTone(usedPct),
             resetsAt: upcoming(resetsAt),
             unit,
             used,

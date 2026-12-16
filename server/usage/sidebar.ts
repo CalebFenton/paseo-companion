@@ -1,4 +1,4 @@
-import { countdown, joinParts, percent } from "../../shared/format";
+import { countdown, joinParts, percent, usd } from "../../shared/format";
 import { TONE_RANK } from "../../shared/tone";
 import { type AccountView, type Chip, type SidebarView, type Summary, UNREADABLE, type UsageView } from "../../shared/usage";
 import { timedState } from "./weekly";
@@ -31,7 +31,12 @@ function chipWords(account: AccountView, now: number): { text: string; said: str
   }
   const [balance] = account.balances;
   if (!balance) return { text: "no limits", said: "no limits" };
-  return { text: balance.usedPct === null ? balance.text : percent(balance.usedPct), said: balance.text };
+  if (balance.usedPct !== null) return { text: percent(balance.usedPct), said: balance.text };
+  if (balance.used !== null && balance.limit === null && balance.remaining === null) {
+    const text = balance.unit === "usd" ? usd(balance.used) : balance.text;
+    return { text, said: `${balance.label}: ${balance.text}` };
+  }
+  return { text: balance.text, said: balance.text };
 }
 
 function chip(account: AccountView, now: number): Chip {

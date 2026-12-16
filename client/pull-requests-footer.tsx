@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { PluginPopoverProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
+import { type PluginPopoverProps, type PluginSidebarItemProps, useProjects } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { FunctionComponent } from "react";
 import { Text, View } from "react-native";
@@ -65,6 +65,8 @@ function createPopover(store: PullRequestsStore, ids: readonly PullRequestGroupI
   return function PullRequestsPopover(props: PluginPopoverProps) {
     const { theme, layout } = props;
     const view = useLiveState(store).snapshot?.view ?? null;
+    const projectList = useProjects();
+    const projects = new Map(projectList.map((project) => [project.id, project]));
     const s = styles(theme);
     const wanted = new Set(
       (view?.groups ?? []).filter(({ id }) => ids.includes(id)).flatMap(({ segments }) => segments.map(({ section }) => section)),
@@ -85,7 +87,7 @@ function createPopover(store: PullRequestsStore, ids: readonly PullRequestGroupI
             <View key={id} style={{ gap: 6 }}>
               <SectionHeading theme={theme} icon={SECTION_ICONS[id]}>{`${title} · ${all.length}`}</SectionHeading>
               {all.slice(0, POPOVER_ROWS).map((row) => (
-                <RowCard key={row.key} row={row} theme={theme} checkOut={store.checkOut} openWorkspace={null} compact />
+                <RowCard key={row.key} row={row} theme={theme} projects={projects} checkOut={store.checkOut} openWorkspace={null} compact />
               ))}
               {all.length > POPOVER_ROWS ? <Text style={s.muted}>{`+${all.length - POPOVER_ROWS} more`}</Text> : null}
             </View>

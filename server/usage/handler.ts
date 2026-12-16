@@ -4,6 +4,7 @@ import type { UsageView, usageRpc } from "../../shared/usage";
 import { type CachedRead, createCachedRead } from "../cached-read";
 import { profileForProvider } from "./agents";
 import { agentDbPath, listProfiles, readPinnedIdentity, runOmpUsage } from "./omp";
+import { hasApiKeyLogins, readProfileSpend } from "./spend";
 import { buildUsageView } from "./view";
 
 const USAGE_MAX_AGE_MS = 120_000;
@@ -19,7 +20,7 @@ type Paseo = PluginHandlerContext["paseo"];
  * sources, so subscribers may see something new. Paseo's sources answer all at once and wait on the
  * slowest, so a view serves their last answer while a newer one comes; only the first read waits.
  */
-export function createUsageHandler(changed: () => void) {
+export function createUsageHandler(changed: () => void, onView?: (view: UsageView, now: number) => void) {
   const config = createCachedRead<unknown>();
   const paseoUsage = createCachedRead<unknown>({ settled: changed });
   const ompRuns = new Map<string, CachedRead<unknown>>();
@@ -44,6 +45,7 @@ export function createUsageHandler(changed: () => void) {
 
   return {
     view: async ({ agents, refresh }: RpcInput<typeof usageRpc>, { paseo }: PluginHandlerContext): Promise<UsageView> => {
+      const now = Date.now();
       const maxAgeMs = refresh ? REFRESH_MAX_AGE_MS : USAGE_MAX_AGE_MS;
       const asking = askPaseo(paseo, maxAgeMs);
       const [providers, paseoRead, profiles] = await Promise.all([
@@ -52,20 +54,23 @@ export function createUsageHandler(changed: () => void) {
         Promise.all(
           listProfiles().map(async (profile) => {
             const { value, error } = await runOmp(profile, maxAgeMs);
-            return { profile, usage: value, error };
+            const spend = hasApiKeyLogins(value) ? readProfileSpend(profile, now) : undefined;
+            return { profile, usage: value, spend, error };
           }),
         ),
       ]);
-      return buildUsageView({
+      const view = buildUsageView({
         profiles,
         paseoUsage: paseoRead.value,
         paseoError: paseoRead.error,
         providers,
         env: process.env,
         agents,
-        now: Date.now(),
+        now,
         pinnedIdentity: (profile, provider, sessionId) => readPinnedIdentity(agentDbPath(profile), provider, sessionId),
       });
+      onView?.(view, now);
+      return view;
     },
 
     /** Rereads the quota an agent's turn drew from: its omp profile's, else Paseo's own sources'. */

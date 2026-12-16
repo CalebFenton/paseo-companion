@@ -1,5 +1,5 @@
-import { openExternalUrl, type PluginSurfaceProps } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { openExternalUrl, type PluginSurfaceProps, type ProjectRef } from "@getpaseo/plugin/client";
+import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { errorMessage } from "../shared/format";
@@ -28,20 +28,41 @@ const APPROVAL_ICONS: Record<NonNullable<PullRequestRow["approval"]>, { icon: st
 export interface RowProps extends Pick<PluginSurfaceProps, "theme"> {
   row: PullRequestRow;
   checkOut: PullRequestsStore["checkOut"];
+  /** Paseo projects by id, for rendering each pull request's project icon. */
+  projects: ReadonlyMap<string, ProjectRef>;
   /** Null where the surface cannot open workspaces; rows then open on GitHub and offer no check out. */
   openWorkspace: ((workspaceId: string) => void) | null;
   /** Phones and the sidebar: the check out button shows its icon alone. */
   compact: boolean;
 }
 
+/** The row's leading icons: the Paseo project icon when known, and the workspace marker when checked out. */
+function RowIcons({
+  theme,
+  project,
+  workspaceId,
+}: Pick<RowProps, "theme"> & { project: ProjectRef | undefined; workspaceId: string | null }) {
+  return (
+    <>
+      {project ? <ProjectIcon project={project} size={14} /> : null}
+      {workspaceId ? (
+        <View accessibilityLabel="In a Paseo workspace">
+          <Icon name="FolderGit2" size={14} color={theme.colors.accent} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * A row a workspace holds is marked, opens the workspace, and its trailing icon the pull request
  * on GitHub. Others open on GitHub, and offer a new worktree where Paseo can check them out.
  */
-export function RowCard({ row, theme, openWorkspace, checkOut, compact }: RowProps) {
+export function RowCard({ row, theme, projects, openWorkspace, checkOut, compact }: RowProps) {
   const [checkingOut, setCheckingOut] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const { workspaceId } = row;
+  const { workspaceId, projectId } = row;
+  const project = projectId === null ? undefined : projects.get(projectId);
   const open = openWorkspace && workspaceId ? () => openWorkspace(workspaceId) : null;
   const openOnGitHub = () => void openExternalUrl(row.url).catch((error: unknown) => setFailure(errorMessage(error)));
   const target = openWorkspace ? row.checkOut : null;
@@ -63,11 +84,7 @@ export function RowCard({ row, theme, openWorkspace, checkOut, compact }: RowPro
         style={{ flex: 1, gap: 2, paddingVertical: 10, paddingHorizontal: 12 }}
       >
         <View style={s.label}>
-          {workspaceId ? (
-            <View accessibilityLabel="In a Paseo workspace">
-              <Icon name="FolderGit2" size={14} color={theme.colors.accent} />
-            </View>
-          ) : null}
+          <RowIcons theme={theme} project={project} workspaceId={workspaceId} />
           <Text style={{ ...s.text, flexShrink: 1 }} numberOfLines={1}>
             {row.title}
           </Text>
@@ -80,7 +97,7 @@ export function RowCard({ row, theme, openWorkspace, checkOut, compact }: RowPro
         <Text style={s.muted} numberOfLines={1}>
           {row.subtitle}
         </Text>
-        {failure ? <Text style={{ ...s.problem, fontSize: 12 }}>{failure}</Text> : null}
+        {failure ? <Text style={{ ...s.problem, fontSize: s.muted.fontSize }}>{failure}</Text> : null}
       </Pressable>
       {open ? (
         // An icon button: Paseo's ExternalLink is a text link, which adds an arrow of its own.

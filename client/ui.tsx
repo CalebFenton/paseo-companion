@@ -10,12 +10,16 @@ import { Mark } from "./mark";
 export type Themed = Pick<PluginHostProps, "theme">;
 
 export function styles(theme: PluginTheme) {
+  const base = theme.fontSize?.base ?? 13;
+  const sm = theme.fontSize?.sm ?? 12;
+  const lg = theme.fontSize?.lg ?? 15;
   return {
-    text: { color: theme.colors.foreground, fontSize: 13 },
-    strong: { color: theme.colors.foreground, fontSize: 13, fontWeight: "600" as const },
-    muted: { color: theme.colors.foregroundMuted, fontSize: 12 },
-    caption: { color: theme.colors.foregroundMuted, fontSize: 11 },
-    problem: { color: theme.colors.statusWarning, fontSize: 13 },
+    text: { color: theme.colors.foreground, fontSize: base },
+    strong: { color: theme.colors.foreground, fontSize: base, fontWeight: "600" as const },
+    value: { color: theme.colors.foreground, fontSize: lg, fontWeight: "600" as const },
+    muted: { color: theme.colors.foregroundMuted, fontSize: sm },
+    caption: { color: theme.colors.foregroundMuted, fontSize: Math.max(10, sm - 1) },
+    problem: { color: theme.colors.statusWarning, fontSize: base },
     row: { flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "space-between" as const, gap: 8 },
     label: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6 },
     section: { gap: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 10 },
@@ -33,14 +37,38 @@ export function useNow(periodMs: number): number {
   return now;
 }
 
-/** The theme's status color for warning and danger; `ok` gets the caller's neutral color. */
-export function toneColor(theme: PluginTheme, tone: Tone, ok: string): string {
-  if (tone === "danger") return theme.colors.statusDanger;
-  return tone === "warning" ? theme.colors.statusWarning : ok;
+const HEX6 = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
+/** Fallback orange when a theme supplies non-hex status colors; readable on light and dark surfaces. */
+const HIGH_FALLBACK = "#f97316";
+
+/** Midpoint of the theme's warning and danger colors when both are 6-digit hex, so orange fits custom themes. */
+function highColor(theme: PluginTheme): string {
+  const first = HEX6.exec(theme.colors.statusWarning);
+  const second = HEX6.exec(theme.colors.statusDanger);
+  if (!first || !second) return HIGH_FALLBACK;
+  const mix = (index: number) =>
+    Math.round((Number.parseInt(first[index] ?? "0", 16) + Number.parseInt(second[index] ?? "0", 16)) / 2)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${mix(1)}${mix(2)}${mix(3)}`;
 }
 
-/** Bold for warning and danger, so the state does not rest on color alone; red and green look alike to many. */
-const TONE_WEIGHT: Record<Tone, "400" | "600"> = { ok: "400", warning: "600", danger: "600" };
+/** The theme's status color for warning, high (orange), and danger; `ok` gets the caller's neutral color. */
+export function toneColor(theme: PluginTheme, tone: Tone, ok: string): string {
+  switch (tone) {
+    case "danger":
+      return theme.colors.statusDanger;
+    case "high":
+      return highColor(theme);
+    case "warning":
+      return theme.colors.statusWarning;
+    case "ok":
+      return ok;
+  }
+}
+
+/** Bold for warning, high, and danger, so the state does not rest on color alone; red and green look alike to many. */
+const TONE_WEIGHT: Record<Tone, "400" | "600"> = { ok: "400", warning: "600", high: "600", danger: "600" };
 
 /**
  * Blue, for quota to use before it resets unused: a call to act, not a problem. Fixed, because
@@ -69,7 +97,10 @@ export function TonedText({
   children: string;
 }) {
   return (
-    <Text numberOfLines={1} style={{ fontSize: 12, ...emphasis(theme, tone, accent, theme.colors.foregroundMuted) }}>
+    <Text
+      numberOfLines={1}
+      style={{ fontSize: styles(theme).muted.fontSize, ...emphasis(theme, tone, accent, theme.colors.foregroundMuted) }}
+    >
       {children}
     </Text>
   );
@@ -256,7 +287,7 @@ export function PopoverFrame({
           onPress={open.onPress}
           style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: layout.compact ? 44 : 24 }}
         >
-          <Text style={{ ...styles(theme).muted, fontSize: 13 }}>{open.label}</Text>
+          <Text style={{ ...styles(theme).muted, fontSize: styles(theme).text.fontSize }}>{open.label}</Text>
           <Icon name="ChevronRight" size={12} color={theme.colors.foregroundMuted} />
         </Pressable>
       ) : null}

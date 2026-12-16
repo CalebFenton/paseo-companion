@@ -177,7 +177,7 @@ function approvalOf({ approved, mergeable }: Assessed): PullRequestRow["approval
   return mergeable ? "ready" : "approved";
 }
 
-function rowOf(item: Assessed, projects: ReadonlyMap<string, string>, now: number): PullRequestRow {
+function rowOf(item: Assessed, projects: Pick<WorkspacePlan, "projects" | "projectIds">, now: number): PullRequestRow {
   const { workspace, pr } = item;
   const author = pr.viewerDidAuthor ? null : (pr.author?.login ?? null);
   const { nameWithOwner } = pr.repository;
@@ -194,7 +194,8 @@ function rowOf(item: Assessed, projects: ReadonlyMap<string, string>, now: numbe
     ]),
     approval: approvalOf(item),
     workspaceId: workspace?.id ?? null,
-    checkOut: checkOutOf(item, projects),
+    projectId: projects.projectIds.get(nameWithOwner.toLowerCase()) ?? null,
+    checkOut: checkOutOf(item, projects.projects),
     repository: nameWithOwner,
     url: pr.url,
   };
@@ -235,7 +236,7 @@ export function buildPullRequestsView({ plan, checkouts, answers, now }: PullReq
     if (items.length === 0) return [];
     // A stack's lower layers are usually its older ones, so they still lead.
     if (queue) items.sort((a, b) => (epoch(a.pr.createdAt) ?? 0) - (epoch(b.pr.createdAt) ?? 0));
-    const shown = items.map((item) => ({ item, bot: queue && item.pr.author?.__typename === "Bot", row: rowOf(item, plan.projects, now) }));
+    const shown = items.map((item) => ({ item, bot: queue && item.pr.author?.__typename === "Bot", row: rowOf(item, plan, now) }));
     const bots = shown.flatMap(({ bot, row }) => (bot ? [row] : []));
     const rows = shown.flatMap(({ bot, row }) => (bot ? [] : [row]));
     const section = { id, title, rows, folded: bots.length > 0 ? { title: plural(bots.length, "bot update"), rows: bots } : null };

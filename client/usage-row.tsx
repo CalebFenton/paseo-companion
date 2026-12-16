@@ -63,7 +63,7 @@ function RowBar({
   return (
     <View style={{ flex: 1, gap: 4 }}>
       <RowMeter theme={theme} account={account} weekly={weekly} now={now} />
-      <Text style={{ fontSize: 12 }} numberOfLines={1}>
+      <Text style={{ fontSize: styles(theme).muted.fontSize }} numberOfLines={1}>
         {next ? <Text style={emphasis(theme, next.tone, next.accent, theme.colors.foregroundMuted)}>{next.text}</Text> : null}
         {extras.length > 0 ? <Text style={styles(theme).muted}>{`${next ? " · " : ""}${extras.join(" · ")}`}</Text> : null}
       </Text>
@@ -99,7 +99,7 @@ function RowState({
     <View style={{ width: compact ? undefined : STATE_COLUMN, alignItems: "flex-end", gap: 2 }}>
       <Text
         style={{
-          fontSize: 15,
+          fontSize: styles(theme).value.fontSize,
           fontVariant: ["tabular-nums"],
           ...emphasis(theme, account.tone, account.accent, theme.colors.foreground),
         }}

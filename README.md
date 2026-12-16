@@ -40,7 +40,7 @@ Each login with its vendor's logo and its own glyph, ranked in the order to use 
 
 ## Install
 
-The plugin runs from this checkout. It needs Paseo 0.20 or later, plus `gh` and `omp` signed in.
+The plugin runs from this checkout. It needs Paseo 0.21 or later, plus `gh` and `omp` signed in.
 
 ```sh
 npm install

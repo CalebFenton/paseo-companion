@@ -26,7 +26,7 @@ const entrySchema = workspaceEntrySchema.extend({
     .nullish(),
 });
 
-const projectSchema = z.object({ projectKey: z.string(), projectRootPath: z.string() });
+const projectSchema = z.object({ projectId: z.string().optional(), projectKey: z.string(), projectRootPath: z.string() });
 const projectListSchema = z.object({ projects: lenientArray(projectSchema) }).catch({ projects: [] });
 
 /** Paseo's key for a project cloning a GitHub repository: "remote:github.com/owner/name". */
@@ -65,6 +65,8 @@ export interface WorkspacePlan {
   unmatched: UnmatchedWorkspace[];
   /** Project root by repository ("owner/name", lowercase): where Paseo checks its pull requests out. */
   projects: Map<string, string>;
+  /** Paseo project id by repository ("owner/name", lowercase), for project icons. */
+  projectIds: Map<string, string>;
   /** Where gh may run: workspaces with a pull request first, as Paseo reached GitHub there, then every GitHub project. */
   directories: string[];
 }
@@ -74,22 +76,28 @@ export interface WorkspacePlan {
  * may have several. `projects`: root by repository ("owner/name", lowercase), the first project
  * Paseo lists cloning it.
  */
-export function githubProjects(list: unknown): { projects: Map<string, string>; repositoryByRoot: Map<string, string> } {
+export function githubProjects(list: unknown): {
+  projects: Map<string, string>;
+  projectIds: Map<string, string>;
+  repositoryByRoot: Map<string, string>;
+} {
   const projects = new Map<string, string>();
+  const projectIds = new Map<string, string>();
   const repositoryByRoot = new Map<string, string>();
   for (const project of projectListSchema.parse(list).projects) {
     const repository = GITHUB_PROJECT_KEY.exec(project.projectKey)?.[1]?.toLowerCase();
     if (!repository) continue;
     if (!projects.has(repository)) projects.set(repository, project.projectRootPath);
+    if (project.projectId && !projectIds.has(repository)) projectIds.set(repository, project.projectId);
     repositoryByRoot.set(project.projectRootPath, repository);
   }
-  return { projects, repositoryByRoot };
+  return { projects, projectIds, repositoryByRoot };
 }
 
 /** What to read for `paseo.workspaces.list()` entries and `paseo.projects.list()`, as Paseo gave them. */
 export function planWorkspaces(entries: unknown, projectList: unknown): WorkspacePlan {
   const active = activeWorkspaces(entries, entrySchema);
-  const { projects, repositoryByRoot } = githubProjects(projectList);
+  const { projects, projectIds, repositoryByRoot } = githubProjects(projectList);
 
   const refs: PullRequestRef[] = [];
   const refByKey = new Map<string, number>();
@@ -127,6 +135,7 @@ export function planWorkspaces(entries: unknown, projectList: unknown): Workspac
     refs,
     unmatched,
     projects,
+    projectIds,
     directories: [...new Set([...prDirectories, ...projects.values()])],
   };
 }

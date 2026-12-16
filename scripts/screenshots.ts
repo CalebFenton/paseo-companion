@@ -198,7 +198,10 @@ async function shootFooter(page: Page, file: string): Promise<void> {
 
 /** Opens the screen behind the footer row `screen` and waits for `text` to show on it. */
 async function openScreen(page: Page, screen: string, text: string): Promise<void> {
-  await footerRows(page, screen).first().click();
+  // Click the left (label) side of the row so a wide trailing PeekButton does not intercept the center.
+  await footerRows(page, screen)
+    .first()
+    .click({ position: { x: 24, y: 12 } });
   await page.getByText(text, { exact: true }).first().waitFor();
 }
 

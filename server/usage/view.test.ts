@@ -91,3 +91,44 @@ it("words the phone's sidebar as the soonest quota to reset unused, else the nex
   expect(compactOf(["fine", "redeem"])).toBe("next fine 20%");
   expect(compactOf(["redeem"])).toBe("all full · back 3d");
 });
+
+it("collapses API-key credentials into one 7-day spend account per profile and provider", () => {
+  const view = buildUsageView({
+    profiles: [
+      {
+        profile: "api-keys",
+        usage: {
+          generatedAt: now,
+          reports: [],
+          accountsWithoutUsage: [
+            { provider: "anthropic", type: "api_key" },
+            { provider: "anthropic", type: "api_key" },
+            { provider: "anthropic", type: "api_key" },
+          ],
+          disabledCredentials: [],
+        },
+        spend: { anthropic: { costUsd: 14.2, tokens: 250_000 } },
+        error: null,
+      },
+    ],
+    paseoUsage: undefined,
+    paseoError: null,
+    providers: { "omp-keys": { extends: "omp", env: { OMP_PROFILE: "api-keys" } } },
+    env: {},
+    agents: [{ agentId: "a1", provider: "omp-keys", model: "anthropic/claude-opus-5-5", sessionId: "s1" }],
+    now,
+    pinnedIdentity: () => null,
+  });
+  expect(view.accounts).toHaveLength(1);
+  expect(view.accounts[0]).toMatchObject({
+    vendor: "Claude",
+    label: "api-keys",
+    plan: "3 API keys",
+    problem: null,
+    tone: "ok",
+    usedPct: null,
+  });
+  expect(view.accounts[0]?.balances[0]?.text).toBe("$14.20 spent (7d)");
+  expect(view.sidebar.usage.chips[0]?.text).toBe("$14.20");
+  expect(view.pills["a1"]?.text).toBe("$14.20 spent (7d)");
+});

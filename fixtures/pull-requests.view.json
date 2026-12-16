@@ -11,6 +11,7 @@
             "subtitle": "approved · #102",
             "approval": "ready",
             "workspaceId": "wks_02",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/102"
@@ -21,6 +22,7 @@
             "subtitle": "↑#105 · #104",
             "approval": null,
             "workspaceId": "wks_04",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/104"
@@ -31,6 +33,7 @@
             "subtitle": "approved · lands ↓#108 · #109",
             "approval": "ready",
             "workspaceId": "wks_09",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/109"
@@ -41,6 +44,7 @@
             "subtitle": "approved · #102",
             "approval": "ready",
             "workspaceId": "wks_12",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/102"
@@ -51,6 +55,7 @@
             "subtitle": "approved · #119",
             "approval": "ready",
             "workspaceId": "wks_29",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/119"
@@ -68,6 +73,7 @@
             "subtitle": "has merge conflicts · #103",
             "approval": "approved",
             "workspaceId": "wks_03",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/103"
@@ -78,6 +84,7 @@
             "subtitle": "↓#104 · #105",
             "approval": "approved",
             "workspaceId": "wks_05",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/105"
@@ -88,6 +95,7 @@
             "subtitle": "↓#90 was merged; pick a new base branch · #106",
             "approval": "approved",
             "workspaceId": "wks_06",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/106"
@@ -105,6 +113,7 @@
             "subtitle": "1 open thread · 1 new review · 1 new comment · #101",
             "approval": null,
             "workspaceId": "wks_01",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/101"
@@ -115,6 +124,7 @@
             "subtitle": "1 new comment · app#607",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -139,6 +149,7 @@
             "subtitle": "checks failing · app#601",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -163,6 +174,7 @@
             "subtitle": "no reviewer asked for 5d · #115",
             "approval": null,
             "workspaceId": "wks_16",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/115"
@@ -173,6 +185,7 @@
             "subtitle": "not in Paseo · no reviewer asked for 5d · app#602",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -190,6 +203,7 @@
             "subtitle": "not in Paseo · app#603",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -207,6 +221,7 @@
             "subtitle": "not in Paseo · draft · app#604",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -224,6 +239,7 @@
             "subtitle": "not in Paseo · lib#7",
             "approval": "ready",
             "workspaceId": null,
+            "projectId": null,
             "checkOut": null,
             "repository": "other/lib",
             "url": "https://github.com/other/lib/pull/7"
@@ -234,6 +250,7 @@
             "subtitle": "not in Paseo · no reviewer asked for 5d · lib#8",
             "approval": null,
             "workspaceId": null,
+            "projectId": null,
             "checkOut": null,
             "repository": "other/lib",
             "url": "https://github.com/other/lib/pull/8"
@@ -244,6 +261,7 @@
             "subtitle": "not in Paseo · app#608",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -268,6 +286,7 @@
             "subtitle": "new commits · 1 reply · by alice · #107",
             "approval": null,
             "workspaceId": "wks_07",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/107"
@@ -278,6 +297,7 @@
             "subtitle": "new commits · asked again · by judy · #205",
             "approval": null,
             "workspaceId": "wks_24",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/205"
@@ -295,6 +315,7 @@
             "subtitle": "waiting 7d · by carol · app#201",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -312,6 +333,7 @@
             "subtitle": "waiting 5d · by heidi · #204",
             "approval": null,
             "workspaceId": "wks_23",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/204"
@@ -322,6 +344,7 @@
             "subtitle": "waiting 5d · ↑#211 · by frank · app#210",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -339,6 +362,7 @@
             "subtitle": "waiting 5d · ↓#210 · by frank · app#211",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -356,6 +380,7 @@
             "subtitle": "waiting 3d · by kim · app#207",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -373,6 +398,7 @@
             "subtitle": "waiting 2d · by ivan · #206",
             "approval": null,
             "workspaceId": "wks_26",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/206"
@@ -383,6 +409,7 @@
             "subtitle": "waiting 1d · by alice · #111",
             "approval": null,
             "workspaceId": "wks_11",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/111"
@@ -393,6 +420,7 @@
             "subtitle": "waiting 6h · by liam · docs#401",
             "approval": null,
             "workspaceId": null,
+            "projectId": null,
             "checkOut": null,
             "repository": "acme/docs",
             "url": "https://github.com/acme/docs/pull/401"
@@ -403,6 +431,7 @@
             "subtitle": "waiting 45m · by grace · api#301",
             "approval": null,
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/api",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -424,6 +453,7 @@
               "subtitle": "waiting 14d · by dependabot · app#220",
               "approval": null,
               "workspaceId": null,
+              "projectId": "remote:github.com/Acme/app",
               "checkOut": {
                 "pullRequest": {
                   "owner": "acme",
@@ -441,6 +471,7 @@
               "subtitle": "waiting 10d · by dependabot · app#221",
               "approval": null,
               "workspaceId": null,
+              "projectId": "remote:github.com/Acme/app",
               "checkOut": {
                 "pullRequest": {
                   "owner": "acme",
@@ -458,6 +489,7 @@
               "subtitle": "waiting 16h · by dependabot · app#222",
               "approval": null,
               "workspaceId": null,
+              "projectId": "remote:github.com/Acme/app",
               "checkOut": {
                 "pullRequest": {
                   "owner": "acme",
@@ -482,6 +514,7 @@
             "subtitle": "waiting 8d · by dave · app#202",
             "approval": "ready",
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -499,6 +532,7 @@
             "subtitle": "new commits · asked again · by erin · app#203",
             "approval": "approved",
             "workspaceId": null,
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": {
               "pullRequest": {
                 "owner": "acme",
@@ -523,6 +557,7 @@
             "subtitle": "approved · ↑#109 · #108",
             "approval": "approved",
             "workspaceId": "wks_08",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/108"
@@ -533,6 +568,7 @@
             "subtitle": "waiting 5d · #112",
             "approval": null,
             "workspaceId": "wks_13",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/112"
@@ -543,6 +579,7 @@
             "subtitle": "draft · #113",
             "approval": null,
             "workspaceId": "wks_14",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/113"
@@ -553,6 +590,7 @@
             "subtitle": "waiting 5d · #114",
             "approval": null,
             "workspaceId": "wks_15",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/114"
@@ -563,6 +601,7 @@
             "subtitle": "you approved · by bob · #120",
             "approval": "ready",
             "workspaceId": "wks_30",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/120"
@@ -573,6 +612,7 @@
             "subtitle": "waiting 5d · #112",
             "approval": null,
             "workspaceId": "wks_31",
+            "projectId": "remote:github.com/Acme/app",
             "checkOut": null,
             "repository": "acme/app",
             "url": "https://github.com/acme/app/pull/112"

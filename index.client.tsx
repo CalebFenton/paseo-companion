@@ -2,6 +2,7 @@ import type { PluginClientContext, PluginSidebarItemProps, PluginSurfaceProps } 
 import type { FunctionComponent } from "react";
 import { createPullRequestBadge, createPullRequestsPage, createPullRequestsSidebar, PULL_REQUESTS_SCREEN } from "./client/pull-requests";
 import { createPullRequestsFooter } from "./client/pull-requests-footer";
+import { syncPullRequestHeaderButtons } from "./client/pull-requests-header";
 import { createPullRequestsStore } from "./client/pull-requests-store";
 import { createSystemPage, SYSTEM_SCREEN } from "./client/system";
 import { createSystemFooter } from "./client/system-footer";
@@ -26,37 +27,8 @@ interface Feature {
   Footer: FunctionComponent<PluginSidebarItemProps>;
 }
 
-export default function contribute(client: PluginClientContext) {
-  const usage = createUsageStore(client);
-  const pullRequests = createPullRequestsStore(client);
-  const system = createSystemStore(client);
-  const features: Feature[] = [
-    {
-      id: PULL_REQUESTS_SCREEN,
-      action: "open.pulls",
-      title: "Pull requests",
-      icon: "GitPullRequest",
-      Page: createPullRequestsPage(pullRequests),
-      Footer: createPullRequestsFooter(pullRequests),
-    },
-    {
-      id: USAGE_SCREEN,
-      action: "open.usage",
-      title: "Usage",
-      icon: "Gauge",
-      Page: createUsagePage(usage),
-      Footer: createUsageFooter(usage),
-    },
-    {
-      id: SYSTEM_SCREEN,
-      action: "open.system",
-      title: "System",
-      icon: "Activity",
-      Page: createSystemPage(system),
-      Footer: createSystemFooter(system),
-    },
-  ];
-  const removals = features.flatMap((feature) => [
+function registerFeatures(client: PluginClientContext, features: readonly Feature[]) {
+  return features.flatMap((feature) => [
     client.addScreen({ id: feature.id, title: feature.title, Component: feature.Page }),
     client.addSidebarFooterItem({ id: feature.id, title: feature.title, Component: feature.Footer }),
     client.addAction({
@@ -68,9 +40,41 @@ export default function contribute(client: PluginClientContext) {
     }),
     client.addCommandCenterItem({ id: `open-${feature.id}`, action: feature.action }),
   ]);
-  removals.push(
+}
+
+export default function contribute(client: PluginClientContext) {
+  const usage = createUsageStore(client);
+  const pullRequests = createPullRequestsStore(client);
+  const system = createSystemStore(client);
+  const removals = [
+    ...registerFeatures(client, [
+      {
+        id: PULL_REQUESTS_SCREEN,
+        action: "open.pulls",
+        title: "Pull requests",
+        icon: "GitPullRequest",
+        Page: createPullRequestsPage(pullRequests),
+        Footer: createPullRequestsFooter(pullRequests),
+      },
+      {
+        id: USAGE_SCREEN,
+        action: "open.usage",
+        title: "Usage",
+        icon: "Gauge",
+        Page: createUsagePage(usage),
+        Footer: createUsageFooter(usage),
+      },
+      {
+        id: SYSTEM_SCREEN,
+        action: "open.system",
+        title: "System",
+        icon: "Activity",
+        Page: createSystemPage(system),
+        Footer: createSystemFooter(system),
+      },
+    ]),
     client.addComposerPillItem({ id: "usage", title: "Usage", Component: createUsagePill(usage) }),
-    client.addSettingsScreen({ id: USAGE_SCREEN, title: "Usage", icon: "Gauge", Component: UsageSettings }),
+    client.addSettingsScreen({ id: USAGE_SCREEN, title: "Companion", icon: "Gauge", Component: UsageSettings }),
     client.addWorkspaceRowBadgeItem({
       id: "pull-request",
       title: "Pull request",
@@ -83,7 +87,20 @@ export default function contribute(client: PluginClientContext) {
       description: "What needs your reply, review, or merge",
       Component: createPullRequestsSidebar(pullRequests),
     }),
-  );
+    client.addAction({
+      id: "toggle.pulls.sidebar",
+      title: "Toggle Pull requests sidebar",
+      icon: "GitPullRequest",
+      context: "global",
+      run: async () => client.sidebarView.toggle(PULL_REQUESTS_SCREEN),
+    }),
+    client.addCommandCenterItem({
+      id: "toggle-pull-requests-sidebar",
+      action: "toggle.pulls.sidebar",
+      keywords: ["pull", "requests", "pr", "sidebar", "review"],
+    }),
+    syncPullRequestHeaderButtons(client, pullRequests),
+  ];
   return async () => {
     const removed = removals.map(async (remove) => {
       await remove();

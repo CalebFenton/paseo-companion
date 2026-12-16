@@ -3,8 +3,8 @@ import { cpus, freemem, homedir, hostname, loadavg, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { DAY_MS } from "../../shared/format";
 import { PLUGIN_ID } from "../../shared/plugin";
-import { SAMPLE_MS, type SystemRequest, type SystemView } from "../../shared/system";
-import { type AlertState, NO_ALERTS, nextAlerts } from "./alerts";
+import { SAMPLE_MS, type SystemAlert, type SystemRequest, type SystemView } from "../../shared/system";
+import { type AlertState, describeAlerts, NO_ALERTS, nextAlerts } from "./alerts";
 import { pointOf } from "./charts";
 import { createFailures, unexpected } from "./failures";
 import { createFilesystemReader, FILESYSTEM_MS } from "./filesystems";
@@ -82,7 +82,7 @@ async function trimMinutes(path: string, now: number): Promise<Row[]> {
  * Samples this host while the plugin runs, persisting closed minutes under PASEO_HOME, and reads how
  * full each filesystem is. `sampled` runs after each sample, failed ones included.
  */
-export function createSystemMonitor(sampled: () => void) {
+export function createSystemMonitor(sampled: () => void, onAlerts?: (host: string, list: SystemAlert[]) => void) {
   const path = join(process.env["PASEO_HOME"] ?? join(homedir(), ".paseo"), "plugin-data", PLUGIN_ID, "system-history.jsonl");
   const host = hostname();
   let history = createHistory([]);
@@ -109,7 +109,9 @@ export function createSystemMonitor(sampled: () => void) {
       previous = counters;
       if (!before) return;
       latest = measure(before, counters);
-      alerts = nextAlerts(alerts, { latest, filesystems: filesystems.list(), now: latest.at });
+      const mounts = filesystems.list();
+      alerts = nextAlerts(alerts, { latest, filesystems: mounts, now: latest.at });
+      onAlerts?.(host, describeAlerts(alerts, { latest, filesystems: mounts }));
       const closed = history.add(latest.at, pointOf(latest));
       if (!closed) return;
       await attempt("history", async () => {
