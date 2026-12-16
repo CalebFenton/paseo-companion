@@ -1,9 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-// oxlint-disable-next-line typescript/strict-void-return -- execFile defines util.promisify.custom, so promisify uses that and never sees the returned ChildProcess
-export const execFileAsync = promisify(execFile);
-
 /**
  * Why running `command` failed, in one line: missing from PATH, timed out, or its first stderr
  * line. `label` names the run in the timed-out and failed messages.

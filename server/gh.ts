@@ -1,6 +1,7 @@
+import { execCommand } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { errorMessage } from "../shared/format";
-import { execFailure, execFileAsync } from "./exec";
+import { execFailure } from "./exec";
 
 const GH_TIMEOUT_MS = 30_000;
 const GH_START_TIMEOUT_MS = 5_000;
@@ -10,7 +11,7 @@ async function ghDirectory(directories: readonly string[]): Promise<string | und
   for (const directory of directories) {
     try {
       // oxlint-disable-next-line eslint/no-await-in-loop -- tried one at a time in order of preference; the first that starts wins
-      await execFileAsync("gh", ["--version"], { cwd: directory, timeout: GH_START_TIMEOUT_MS });
+      await execCommand("gh", ["--version"], { cwd: directory, timeout: GH_START_TIMEOUT_MS });
       return directory;
     } catch {
       // gh does not start here; try the next one.
@@ -24,8 +25,8 @@ async function ghDirectory(directories: readonly string[]): Promise<string | und
 async function graphql(query: string, cwd: string | undefined): Promise<unknown> {
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync("gh", ["api", "graphql", "-f", `query=${query}`], {
-      cwd,
+    ({ stdout } = await execCommand("gh", ["api", "graphql", "-f", `query=${query}`], {
+      ...(cwd === undefined ? {} : { cwd }),
       timeout: GH_TIMEOUT_MS,
       killSignal: "SIGKILL",
       maxBuffer: 32 * 1024 * 1024,

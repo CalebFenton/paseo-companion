@@ -2,8 +2,9 @@ import { type Dirent, existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type * as NodeSqlite from "node:sqlite";
+import { execCommand } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { execFailure, execFileAsync } from "../exec";
+import { execFailure } from "../exec";
 import { DEFAULT_PROFILE, type DaemonEnv } from "./agents";
 
 /** omp's rule for profile names. */
@@ -70,7 +71,7 @@ export async function runOmpUsage(profile: string): Promise<unknown> {
   const args = ["--profile", profile, "usage", "--json", "--no-extensions"];
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync("omp", args, {
+    ({ stdout } = await execCommand("omp", args, {
       env,
       timeout: USAGE_TIMEOUT_MS,
       killSignal: "SIGKILL",

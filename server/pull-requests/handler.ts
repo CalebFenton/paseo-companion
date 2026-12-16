@@ -1,8 +1,7 @@
 import type { RpcInput } from "@getpaseo/plugin";
-import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import { execCommand, type PluginHandlerContext } from "@getpaseo/plugin/server";
 import type { checkOutRpc, PullRequestRef, PullRequestsSnapshot, PullRequestsView, pullRequestsRpc } from "../../shared/pull-requests";
 import { createCachedRead } from "../cached-read";
-import { execFileAsync } from "../exec";
 import { openGitHub } from "../gh";
 import { foundQueries, pullRequestQueries } from "./github";
 import { buildPullRequestsView } from "./view";
@@ -20,7 +19,7 @@ async function readCheckouts(workspaces: readonly UnmatchedWorkspace[]): Promise
     workspaces.map(async ({ id, directory }) => {
       try {
         // The commit, then the branch, or "HEAD" when detached.
-        const { stdout } = await execFileAsync("git", ["-C", directory, "rev-parse", "HEAD", "--abbrev-ref", "HEAD"], {
+        const { stdout } = await execCommand("git", ["-C", directory, "rev-parse", "HEAD", "--abbrev-ref", "HEAD"], {
           timeout: GIT_TIMEOUT_MS,
         });
         const [head = "", branch = "HEAD"] = stdout.trim().split("\n");
