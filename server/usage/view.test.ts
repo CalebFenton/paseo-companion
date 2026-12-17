@@ -132,3 +132,66 @@ it("collapses API-key credentials into one 7-day spend account per profile and p
   expect(view.sidebar.usage.chips[0]?.text).toBe("$14.20");
   expect(view.pills["a1"]?.text).toBe("$14.20 spent (7d)");
 });
+
+it("scopes Antigravity composer pills and account status to matching disjoint model pools", () => {
+  const view = buildUsageView({
+    profiles: [],
+    paseoUsage: {
+      providers: [
+        {
+          providerId: "antigravity",
+          displayName: "Antigravity",
+          status: "available",
+          fetchedAt: new Date(now).toISOString(),
+          windows: [
+            {
+              id: "gemini-weekly",
+              label: "Gemini · Weekly",
+              shortLabel: "Gemini wk",
+              summary: true,
+              usedPct: 89.85,
+              resetsAt: new Date(now + 2 * DAY_MS).toISOString(),
+              durationSeconds: 7 * 86_400,
+            },
+            {
+              id: "gemini-5h",
+              label: "Gemini · 5h",
+              shortLabel: "Gemini 5h",
+              summary: false,
+              usedPct: 1,
+              resetsAt: new Date(now + 4 * HOUR_MS).toISOString(),
+              durationSeconds: 5 * 3_600,
+            },
+            {
+              id: "3p-weekly",
+              label: "Claude and GPT · Weekly",
+              shortLabel: "Claude and GPT wk",
+              summary: true,
+              usedPct: 100,
+              resetsAt: new Date(now + 6 * DAY_MS).toISOString(),
+              durationSeconds: 7 * 86_400,
+            },
+          ],
+          balances: [],
+        },
+      ],
+    },
+    paseoError: null,
+    providers: undefined,
+    env: {},
+    agents: [
+      { agentId: "gemini", provider: "antigravity", model: "gemini-4-neon", sessionId: null },
+      { agentId: "claude", provider: "antigravity", model: "claude-opus-5-5", sessionId: null },
+    ],
+    now,
+    pinnedIdentity: () => null,
+  });
+
+  // Gemini sessions read only the Gemini pool (~90%), not the full Claude/GPT pool.
+  expect(view.pills["gemini"]).toMatchObject({ text: "90% ↑", tone: "high", usedPct: 89.85 });
+  // 3rd-party model sessions read the full Claude and GPT pool.
+  expect(view.pills["claude"]).toMatchObject({ text: "full 6d", tone: "danger", usedPct: 100 });
+  // The account itself still has Gemini quota left, so neither the row nor sidebar claims it is full.
+  expect(view.accounts[0]).toMatchObject({ fullestWeekly: "gemini-weekly", usedPct: 89.85, tone: "high" });
+  expect(view.sidebar.usage.chips[0]).toMatchObject({ text: "90% ↑", tone: "high" });
+});

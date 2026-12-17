@@ -7,7 +7,7 @@ import { runsOutAt } from "./pace";
 import { readPaseoAccounts } from "./paseo";
 import { buildSidebar } from "./sidebar";
 import { shortNames } from "./short-names";
-import { accountOutlook, byUseOrder, outlookOf, redeemable, resetScope, timedState, weeklyWindows } from "./weekly";
+import { byUseOrder, hasDisjointPools, outlookOf, redeemable, resetScope, timedState, weeklyWindows } from "./weekly";
 
 export interface UsageInput {
   /** Every omp profile on disk, default first. */
@@ -65,9 +65,30 @@ function resetGroups(account: Account, now: number): AccountView["resets"] {
   return [...groups.values()].toSorted((a, b) => Number(b.scope === "full") - Number(a.scope === "full") || a.scope.localeCompare(b.scope));
 }
 
-/** The limits binding a session on `model`: account-wide windows plus its own model family's pool. */
+function matchesModel(window: Window, model: string | null): boolean {
+  if (window.models === null) return true;
+  if (model === null) return false;
+  const lower = model.toLowerCase();
+  return window.models.some((token) => lower.includes(token));
+}
+
+/** Weekly limits governing `model`: matching pools when a model matches any, else the open pools (if disjoint) or all weekly limits. */
+function weeklyFor(account: Account, model: string | null): Window[] {
+  const weekly = weeklyWindows(account);
+  if (model !== null) {
+    const matched = weekly.filter((window) => matchesModel(window, model));
+    if (matched.length > 0) return matched;
+  }
+  if (hasDisjointPools(weekly)) {
+    const open = weekly.filter((window) => window.usedPct < 100);
+    if (open.length > 0) return open;
+  }
+  return weekly;
+}
+
+/** The limits binding a session on `model`: account-wide windows plus its own model group's pool. */
 function bindingWindows(account: Account, model: string | null): Window[] {
-  return account.windows.filter((window) => window.modelFamily === null || (model?.includes(window.modelFamily) ?? false));
+  return account.windows.filter((window) => matchesModel(window, model));
 }
 
 /** Limits besides the weekly ones that stop a session on `model` now: a reached 5h window, or its model's reached pool. */
@@ -78,15 +99,18 @@ function blockingWindows(account: Account, model: string | null): Window[] {
 
 /** Whether a session on `model` could move to this account now. */
 function hasRoom(account: Account, model: string | null, now: number): boolean {
-  if (account.problem !== null || accountOutlook(account, now) === "reached" || blockingWindows(account, model).length > 0) return false;
-  return weeklyWindows(account).length > 0 || account.balances[0]?.tone !== "danger";
+  if (account.problem !== null || blockingWindows(account, model).length > 0) return false;
+  const weekly = weeklyFor(account, model);
+  if (weekly.length > 0) return weekly.every((window) => outlookOf(window, now) !== "reached");
+  return account.balances[0]?.tone !== "danger";
 }
 
 /** The weekly limits, then any other limit binding `model` that stops it now, by `timedLimit`; else a balance. */
 function summarize(account: Account, model: string | null, now: number): Summary {
   if (account.problem !== null) return { text: "no usage data", tone: "warning", accent: false };
-  const shown = [...weeklyWindows(account), ...blockingWindows(account, model)];
-  const accent = weeklyWindows(account).some((window) => outlookOf(window, now) === "unused");
+  const weekly = weeklyFor(account, model);
+  const shown = [...weekly, ...blockingWindows(account, model)];
+  const accent = weekly.some((window) => outlookOf(window, now) === "unused");
   if (shown.length > 0) {
     return {
       text: shown.map((window) => timedLimit(window, now)).join(" · "),
@@ -99,21 +123,22 @@ function summarize(account: Account, model: string | null, now: number): Summary
   return { text: "no limits", tone: "ok", accent };
 }
 
-/** The fullest weekly limit, the gauge's needle. */
-function fullestWeekly(account: Account): Window | undefined {
-  return weeklyWindows(account).toSorted((a, b) => b.usedPct - a.usedPct)[0];
+/** The fullest weekly limit for `model`, the gauge's needle. */
+function fullestWeekly(account: Account, model: string | null = null): Window | undefined {
+  return weeklyFor(account, model).toSorted((a, b) => b.usedPct - a.usedPct)[0];
 }
 
 /** A composer pill's text: see `pillSchema`. */
-function pillSummary(account: Account, short: string | null, model: string | null, now: number): Summary {
+function pillSummary(account: Account, short: string | null, model: string | null, now: number): Summary & { usedPct: number | null } {
   const { tone, accent } = summarize(account, model, now);
-  const fullest = fullestWeekly(account);
+  const fullest = fullestWeekly(account, model);
   const [balance] = account.balances;
   let head = "no usage data";
   if (account.problem === null && fullest) head = timed(fullest, now);
   else if (account.problem === null) head = balance ? balanceText(balance) : "no limits";
   const stopping = blockingWindows(account, model).map((window) => timedLimit(window, now));
-  return { text: [short === null ? head : `${short} ${head}`, ...stopping].join(" · "), tone, accent };
+  const usedPct = account.problem === null ? (fullest?.usedPct ?? balance?.usedPct ?? null) : null;
+  return { text: [short === null ? head : `${short} ${head}`, ...stopping].join(" · "), tone, accent, usedPct };
 }
 
 /** Short names for each vendor's logins, by account id, where a vendor has several. */

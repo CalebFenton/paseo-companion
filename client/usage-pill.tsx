@@ -105,7 +105,7 @@ export function createUsagePill(store: UsageStore): FunctionComponent<PluginComp
     const account = snapshot?.accounts.find((candidate) => candidate.id === pill?.accountId);
     const tone = pill?.tone ?? "ok";
     const accent = pill?.accent ?? false;
-    const usedPct = account?.usedPct ?? null;
+    const usedPct = pill?.usedPct ?? null;
     const step = usedPct === null ? null : Math.min(100, Math.max(0, Math.round(usedPct / STEP_PCT) * STEP_PCT));
     // Keyed by what the icon shows, so an update that moves nothing visible keeps its identity.
     const icon = useMemo(() => gauge(theme, tone, accent, step), [theme, tone, accent, step]);

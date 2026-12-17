@@ -14,7 +14,8 @@ const window: Window = {
   resetsAt: now + 8 * HOUR_MS,
   durationMs: 168 * HOUR_MS,
   runsOutAt: null,
-  modelFamily: null,
+  summary: true,
+  models: null,
 };
 
 /** A readable Claude login whose 7-day windows differ from `window` by `windows`. */
@@ -45,7 +46,7 @@ it("flags an account-wide weekly limit resetting within a day with a tenth or mo
 
 it("never flags a 5h window or a model pool, whose leftover the weekly limit caps", () => {
   expect(outlookOf({ ...window, id: "anthropic:5h", durationMs: 5 * HOUR_MS }, now)).toBe("onTrack");
-  expect(outlookOf({ ...window, id: "anthropic:7d:fable", modelFamily: "fable" }, now)).toBe("onTrack");
+  expect(outlookOf({ ...window, id: "anthropic:7d:fable", summary: false, models: ["fable"] }, now)).toBe("onTrack");
 });
 
 it("orders by outlook, then the soonest reset, but a full account by when its last full limit is back, not its first", () => {

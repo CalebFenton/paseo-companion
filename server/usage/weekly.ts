@@ -21,33 +21,49 @@ const UNUSED_WITHIN_MS = DAY_MS;
 const UNUSED_PCT = 10;
 
 /**
- * The limits that ration an account: account-wide windows a day or longer, such as Claude's and
- * Codex's 7d. Where the source gives no lengths, every account-wide window.
+ * The limits that ration an account: primary windows a day or longer, such as Claude's and
+ * Codex's 7d, or each model group's weekly pool on Antigravity. Where the source gives no lengths,
+ * every primary window.
  */
 export function weeklyWindows(account: Pick<Account, "windows">): Window[] {
-  const wide = account.windows.filter((window) => window.modelFamily === null);
-  const weekly = wide.filter((window) => (window.durationMs ?? 0) >= DAY_MS);
-  return weekly.length > 0 ? weekly : wide;
+  const primary = account.windows.filter((window) => window.summary);
+  const weekly = primary.filter((window) => (window.durationMs ?? 0) >= DAY_MS);
+  return weekly.length > 0 ? weekly : primary;
+}
+
+/** Whether an account's weekly limits are disjoint model-group pools (e.g. Gemini vs Claude/GPT on Antigravity). */
+export function hasDisjointPools(weekly: readonly Window[]): boolean {
+  return weekly.length > 1 && weekly.every((window) => window.models !== null);
 }
 
 /**
- * Only an account-wide window a day or longer can waste quota worth flagging: a 5h one resets
- * several times a day, and a model pool's leftover is capped by the account's own weekly limit.
+ * Only a primary window a day or longer can waste quota worth flagging: a 5h one resets
+ * several times a day, and a model sub-pool's leftover is capped by the account's own weekly limit.
  */
 export function outlookOf(window: Window, now: number): Outlook {
   if (window.usedPct >= 100) return "reached";
   if (window.runsOutAt !== null) return "runsOut";
   const resetsSoon = window.resetsAt !== null && window.resetsAt - now <= UNUSED_WITHIN_MS;
-  const wasteable = window.modelFamily === null && (window.durationMs ?? 0) >= DAY_MS;
+  const wasteable = window.summary && (window.durationMs ?? 0) >= DAY_MS;
   if (wasteable && resetsSoon && 100 - window.usedPct >= UNUSED_PCT) return "unused";
   return "onTrack";
 }
 
-/** The account's weekly outlook: reached if any weekly limit is, else unused if any is about to waste quota, else runsOut if any will; null without weekly limits. */
+/**
+ * The account's weekly outlook. For disjoint model pools, the account is reached only when every
+ * pool is reached; while any pool has room, the open pools decide. Otherwise reached if any weekly
+ * limit is, else unused, else runsOut; null without weekly limits.
+ */
 export function accountOutlook(account: Account, now: number): Outlook | null {
   if (account.problem !== null) return null;
-  const outlooks = weeklyWindows(account).map((window) => outlookOf(window, now));
-  if (outlooks.length === 0) return null;
+  const weekly = weeklyWindows(account);
+  if (weekly.length === 0) return null;
+  const outlooks = weekly.map((window) => outlookOf(window, now));
+  if (hasDisjointPools(weekly)) {
+    const open = outlooks.filter((outlook) => outlook !== "reached");
+    if (open.length === 0) return "reached";
+    return (["unused", "runsOut"] as const).find((outlook) => open.includes(outlook)) ?? "onTrack";
+  }
   return (["reached", "unused", "runsOut"] as const).find((outlook) => outlooks.includes(outlook)) ?? "onTrack";
 }
 
@@ -62,9 +78,12 @@ const USE_RANK: Record<Outlook, number> = { unused: 0, onTrack: 1, runsOut: 2, r
 export function byUseOrder(now: number): (a: Account, b: Account) => number {
   const key = (account: Account): [number, number] => {
     if (account.problem !== null) return [4, 0];
+    const weekly = weeklyWindows(account);
     const outlook = accountOutlook(account, now);
     const rank = USE_RANK[outlook ?? "onTrack"];
-    const resets = weeklyWindows(account).flatMap((window) => (window.resetsAt === null ? [] : [window.resetsAt]));
+    const relevant =
+      hasDisjointPools(weekly) && outlook !== "reached" ? weekly.filter((window) => outlookOf(window, now) !== "reached") : weekly;
+    const resets = relevant.flatMap((window) => (window.resetsAt === null ? [] : [window.resetsAt]));
     if (resets.length === 0) return [rank, Number.POSITIVE_INFINITY];
     return [rank, outlook === "reached" ? Math.max(...resets) : Math.min(...resets)];
   };
@@ -79,8 +98,8 @@ export function byUseOrder(now: number): (a: Account, b: Account) => number {
 export function resetScope(reset: BankedReset, account: Pick<Account, "windows">): string {
   const { clears } = reset;
   if (clears === null || weeklyWindows(account).some((window) => clears.includes(window.id))) return "full";
-  const pool = account.windows.find((window) => window.modelFamily !== null && clears.includes(window.id));
-  return pool?.modelFamily ?? clears[0]?.slice(clears[0].lastIndexOf(":") + 1) ?? "other";
+  const pool = account.windows.find((window) => !window.summary && window.models !== null && clears.includes(window.id));
+  return pool?.models?.[0] ?? clears[0]?.slice(clears[0].lastIndexOf(":") + 1) ?? "other";
 }
 
 /** When the weekly limit is back, if a usable full reset is worth redeeming now: the limit is reached for over a day more. */

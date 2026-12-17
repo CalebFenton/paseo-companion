@@ -57,6 +57,35 @@ const OMP_PROVIDER_BY_SOURCE: Record<string, string> = Object.fromEntries(
 
 const DISPLAY_NAME = /^(.*) \((.+)\)$/;
 
+/** Window period names used beside a model group in Paseo labels ("Gemini · Weekly", "Weekly · Opus"). */
+const PERIOD_LABEL = /^(?:weekly|daily|monthly|session|\d+[hdw])$/i;
+
+/**
+ * Lowercase model substrings a Paseo window applies to, or null when it is account-wide.
+ * Handles both "<Group> · <Period>" (Antigravity: "Gemini · Weekly", "Claude and GPT · 5h")
+ * and "<Period> · <Model>" (Claude Code: "Weekly · Opus").
+ */
+function windowModels(label: string, summary: boolean | undefined): readonly string[] | null {
+  const parts = label
+    .split(" · ")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    const [first = "", second = ""] = parts;
+    let group: string | null = null;
+    if (PERIOD_LABEL.test(first)) group = second;
+    else if (PERIOD_LABEL.test(second)) group = first;
+    if (group !== null) {
+      const tokens = group
+        .split(/\band\b|[,/&]/i)
+        .map((part) => part.trim().toLowerCase())
+        .filter((part) => part.length > 0);
+      if (tokens.length > 0) return tokens;
+    }
+  }
+  return summary ? null : [label.toLowerCase()];
+}
+
 /** Paseo's built-in omp source: it reads the logins this plugin reads from omp itself, without their profiles or banked resets. */
 const OMP_SOURCE = "omp";
 
@@ -101,7 +130,8 @@ export function readPaseoAccounts(listed: unknown, now: number): Account[] {
                   resetsAt: upcoming(resetsAt),
                   durationMs: durationSeconds === null || durationSeconds === 0 ? null : durationSeconds * 1_000,
                   runsOutAt: epoch(runsOutAt),
-                  modelFamily: summary ? null : (shortLabel ?? label),
+                  summary: summary === true,
+                  models: windowModels(label, summary),
                 },
               ],
         ),

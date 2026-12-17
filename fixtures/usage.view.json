@@ -750,6 +750,7 @@
         "text": "gmail 78%",
         "tone": "warning",
         "accent": false,
+        "usedPct": 78,
         "others": [
           {
             "accountId": "d545bb5b92485dce4cfd9a2122f865a9ae25d6042eedf883df0179cf3d42429d",
@@ -770,6 +771,7 @@
         "text": "bob full 3d",
         "tone": "danger",
         "accent": false,
+        "usedPct": 100,
         "others": [
           {
             "accountId": "d545bb5b92485dce4cfd9a2122f865a9ae25d6042eedf883df0179cf3d42429d",
@@ -790,6 +792,7 @@
         "text": "26% ↓19h",
         "tone": "ok",
         "accent": true,
+        "usedPct": 26,
         "others": []
       },
       "native-claude": {
@@ -797,6 +800,7 @@
         "text": "solo 52% ↑ · 5h full 30m",
         "tone": "danger",
         "accent": false,
+        "usedPct": 52,
         "others": []
       }
     },

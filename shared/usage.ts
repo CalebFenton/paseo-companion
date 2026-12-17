@@ -130,6 +130,8 @@ export function limitText(window: Pick<WindowView, "shortLabel" | "usedPct" | "o
  */
 const pillSchema = summarySchema.extend({
   accountId: z.string(),
+  /** Share used for this session's binding weekly limit (or balance), for the pill's gauge needle. */
+  usedPct: z.number().nullable(),
   /**
    * Same-vendor omp logins with room left, in the order to use them: those with quota about to reset
    * unused first. Each lists its weekly limits, then those stopping the session's model now, by `limitText`.

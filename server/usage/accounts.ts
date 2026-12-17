@@ -23,8 +23,10 @@ export interface Window {
   durationMs: number | null;
   /** Epoch milliseconds when it reaches 100% before resetting, at its pace so far; the source's estimate until the view's. */
   runsOutAt: number | null;
-  /** Set when the window is one model family's own pool. */
-  modelFamily: string | null;
+  /** Primary rationed limit (account-wide or a top-level model-group pool), not an extra sub-pool. */
+  summary: boolean;
+  /** Lowercase model substrings this window applies to; null when it applies to every model on the account. */
+  models: readonly string[] | null;
 }
 
 export interface Balance {
@@ -162,7 +164,8 @@ function readWindow({ id, label, scope, window, status }: OmpLimit, fraction: nu
     resetsAt: window?.resetsAt ?? null,
     durationMs: window?.durationMs ?? null,
     runsOutAt: null,
-    modelFamily,
+    summary: modelFamily === null,
+    models: modelFamily === null ? null : [modelFamily.toLowerCase()],
   };
 }
 
